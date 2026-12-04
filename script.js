@@ -1,13 +1,36 @@
 (function () {
   "use strict";
 
-  var ENDPOINT =
-    "https://script.google.com/macros/s/AKfycbym1dBJooKvTFjRCfPe83OU4W8ek4ZbevBIb6AAjyfVWmfvHmD0h2mCw-xX91lDwPLUeg/exec";
+  // Endpoint pengiriman survei TIDAK ditulis di repositori. Nilainya berasal
+  // dari config.js (masuk .gitignore) dan hanya diunggah di server pengelola.
+  // index.html tidak diubah, sehingga config.js dimuat dari sini bila belum ada.
+  var CONFIG_SRC = "config.js";
   var DRAFT_KEY = "skm_talun_draft_v1";
   var SCALE_KEY = "skm_talun_scale";
   var MIN_SCALE = 1;
   var MAX_SCALE = 1.4;
   var STEP = 0.1;
+
+  function ensureConfig() {
+    if (window.SKM_CONFIG) return;
+    if (document.querySelector('script[data-skm-config], script[src$="config.js"]')) return;
+    var s = document.createElement("script");
+    s.src = CONFIG_SRC;
+    s.async = false;
+    s.setAttribute("data-skm-config", "1");
+    s.onerror = function () {
+      // config.js tidak ada (mis. demo GitHub Pages). Pengiriman survei akan
+      // menampilkan pesan bahwa endpoint belum dikonfigurasi.
+    };
+    document.head.appendChild(s);
+  }
+
+  function surveyEndpoint() {
+    var cfg = window.SKM_CONFIG || {};
+    return String(cfg.surveyEndpoint || cfg.endpoint || "").trim();
+  }
+
+  ensureConfig();
 
   var form = document.getElementById("skmForm");
   var msg = document.getElementById("msg");
@@ -360,6 +383,15 @@
   });
 
   function sendSurvey() {
+    var endpoint = surveyEndpoint();
+    if (!endpoint) {
+      showMessage(
+        "Maaf, endpoint pengiriman survei belum dikonfigurasi pada server ini. Hubungi pengelola.",
+        true
+      );
+      return;
+    }
+
     submitBtn.disabled = true;
     submitBtn.textContent = "Mengirim...";
 
@@ -368,7 +400,7 @@
       formData.append(key, value);
     });
 
-    fetch(ENDPOINT, {
+    fetch(endpoint, {
       method: "POST",
       body: formData,
       mode: "no-cors",

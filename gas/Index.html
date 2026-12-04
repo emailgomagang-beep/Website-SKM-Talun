@@ -1,0 +1,3565 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Dashboard Monitoring Indeks Kepuasan Masyarakat (IKM) dengan pengelompokan K-Means, Kecamatan Talun Kabupaten Pekalongan."
+    />
+    <title>Dashboard Monitoring IKM | K-Means</title>
+    <style>
+:root {
+  --brand: #004e92;
+  --brand-dark: #003766;
+  --brand-soft: #eaf3fc;
+  --accent: #f4a300;
+  --ink: #1b2733;
+  --ink-soft: #52606d;
+  --line: #d5dee8;
+  --bg: #eef3f9;
+  --ok: #1b7f4b;
+  --warn: #8a5a00;
+  --danger: #a5342a;
+  --radius: 16px;
+  --shadow: 0 12px 30px rgba(6, 26, 48, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: var(--brand);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #fff;
+  color: var(--brand-dark);
+  padding: 0.75rem 1rem;
+  z-index: 99;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* Header */
+.dash-header {
+  background: linear-gradient(135deg, #004e92 0%, #003766 60%, #00223f 100%);
+  color: #fff;
+  padding: 1.1rem 0;
+  box-shadow: 0 6px 18px rgba(6, 26, 48, 0.25);
+}
+
+.dash-header .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+}
+
+.brand h1 {
+  font-size: 1.18rem;
+  margin: 0;
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+}
+
+.brand p {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #3a2600;
+}
+
+.btn.primary:hover,
+.btn.primary:focus-visible {
+  background: #ffb81f;
+}
+
+.btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.source-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  white-space: nowrap;
+}
+
+.source-badge.demo {
+  background: #fff4db;
+  color: #7a5200;
+  border-color: #f2d28a;
+}
+
+.source-badge.actual {
+  background: #e8f7ee;
+  color: #11603a;
+  border-color: #a8dcc0;
+}
+
+.source-badge.error {
+  background: #fdeeec;
+  color: #8f2b22;
+  border-color: #f3c4be;
+}
+
+/* Banner sumber data */
+.source-banner {
+  background: #e9eff6;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.45rem 1.25rem;
+  text-align: center;
+}
+
+.source-banner.demo {
+  background: #fff4db;
+  border-bottom-color: #f2d28a;
+  color: #6b4700;
+}
+
+.source-banner.limited {
+  background: #fdeeec;
+  border-bottom-color: #f3c4be;
+  color: #8f2b22;
+}
+
+.source-banner.public {
+  background: #e8f7ee;
+  border-bottom-color: #bfe3cf;
+  color: #11603a;
+}
+
+.source-banner.error {
+  background: #fdeeec;
+  border-bottom-color: #f3c4be;
+  color: #8f2b22;
+}
+
+main.wrap {
+  padding-top: 1.25rem;
+  padding-bottom: 1rem;
+}
+
+.panel {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 1.15rem 1.25rem 1.3rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1rem;
+}
+
+.panel h2 {
+  font-size: 1.02rem;
+  margin: 0 0 0.2rem;
+  color: var(--brand-dark);
+}
+
+.panel h3 {
+  font-size: 0.92rem;
+  margin: 1.1rem 0 0.2rem;
+  color: var(--brand-dark);
+}
+
+.panel .muted {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin: 0 0 0.9rem;
+}
+
+.data-note {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fff4db;
+  border: 1px solid #f2d28a;
+  color: #6b4700;
+  font-size: 0.86rem;
+}
+
+.error-panel {
+  background: #fdeeec;
+  border-color: #f3c4be;
+  color: #8f2b22;
+}
+
+/* Filter */
+.filters {
+  padding-bottom: 1rem;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.filter label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--ink-soft);
+  margin-bottom: 0.3rem;
+}
+
+.filter select {
+  width: 100%;
+  min-height: 2.7rem;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+}
+
+.filter select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--brand);
+}
+
+.btn-filter {
+  min-height: 2.7rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 10px;
+  border: 2px solid var(--brand);
+  background: #fff;
+  color: var(--brand-dark);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.btn-filter:hover,
+.btn-filter:focus-visible {
+  background: var(--brand-soft);
+}
+
+.filter-status {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+
+/* KPI */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.kpi {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 1.05rem 1.1rem;
+  box-shadow: var(--shadow);
+  border-top: 4px solid var(--brand);
+}
+
+.kpi.accent {
+  border-top-color: var(--accent);
+}
+
+.kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.kpi-value {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0.25rem 0 0.1rem;
+  color: var(--brand-dark);
+  overflow-wrap: anywhere;
+}
+
+.kpi-value.text {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.kpi-sub {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.kpi-cat {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #eef3f9;
+  color: var(--ink-soft);
+}
+
+.tone-a {
+  background: #e8f7ee;
+  color: #1b7f4b;
+}
+
+.tone-b {
+  background: #e6f5f2;
+  color: #1d7a6e;
+}
+
+.tone-c {
+  background: #fff4db;
+  color: #8a5a00;
+}
+
+.tone-d {
+  background: #fdeeec;
+  color: #a5342a;
+}
+
+/* Pesan */
+.message-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.message-list li {
+  background: #fff8e6;
+  border: 1px solid #f2d28a;
+  color: #6b4700;
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.message-list li.warn {
+  background: #fdeeec;
+  border-color: #f3c4be;
+  color: #8f2b22;
+}
+
+/* Grid dan grafik */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.grid .wide {
+  grid-column: 1 / -1;
+}
+
+.grid .panel {
+  margin-bottom: 0;
+}
+
+.chart-host {
+  position: relative;
+  width: 100%;
+  height: 300px;
+}
+
+.chart-host canvas {
+  max-width: 100%;
+}
+
+#nrrChart {
+  max-height: 320px;
+}
+
+#scatterPanel .chart-host {
+  height: 380px;
+}
+
+#elbowChart {
+  max-height: 260px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #f4f8fc;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+/* Tabel */
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 0.8rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+th,
+td {
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th {
+  background: #f4f8fc;
+  color: var(--brand-dark);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+tbody tr:hover {
+  background: #f9fbfe;
+}
+
+td.muted,
+.muted {
+  color: var(--ink-soft);
+}
+
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.pill.warn {
+  background: #fdeeec;
+  color: #a5342a;
+}
+
+.pill.ok {
+  background: #e8f7ee;
+  color: #1b7f4b;
+}
+
+.cluster-alert {
+  margin: 0.8rem 0 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: #fdeeec;
+  border: 1px solid #f3c4be;
+  color: #8f2b22;
+  font-size: 0.85rem;
+}
+
+/* Detail evaluasi */
+.detail-panel summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--brand-dark);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.detail-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.detail-panel summary::before {
+  content: "\25B8";
+  transition: transform 0.2s ease;
+}
+
+.detail-panel[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.detail-panel .table-wrap {
+  max-height: 26rem;
+  overflow: auto;
+}
+
+.detail-panel .table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+
+.detail-grid h3 {
+  margin-top: 0.2rem;
+}
+
+/* Penjelasan */
+.explain ul,
+.explain ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.explain li {
+  margin-bottom: 0.35rem;
+}
+
+.explain strong {
+  color: var(--brand-dark);
+}
+
+.dash-footer {
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.dash-footer a {
+  color: var(--brand-dark);
+}
+
+/* Responsif */
+@media (max-width: 980px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-actions {
+    grid-column: 1 / -1;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .grid .wide {
+    grid-column: auto;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .brand h1 {
+    font-size: 1rem;
+  }
+
+  .brand p {
+    font-size: 0.78rem;
+  }
+
+  .kpi-value {
+    font-size: 1.6rem;
+  }
+
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-host {
+    height: 260px;
+  }
+
+  .source-banner {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+</style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Langsung ke isi dashboard</a>
+
+    <header class="dash-header">
+      <div class="wrap">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">&#128202;</div>
+          <div>
+            <h1>Dashboard Monitoring Indeks Kepuasan Masyarakat</h1>
+            <p>Kecamatan Talun &middot; Kabupaten Pekalongan &middot; K-Means</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="sourceBadge" class="source-badge loading" role="status">Memuat data&hellip;</span>
+          <button type="button" class="btn" id="refreshBtn">Muat Ulang</button>
+          <a class="btn primary" id="surveyLink" href="index.html">Isi Survei</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="source-banner" id="sourceBanner" role="status" aria-live="polite">
+      Menentukan sumber data&hellip;
+    </div>
+
+    <main class="wrap" id="main">
+      <p id="statusLive" class="sr-only" aria-live="polite"></p>
+
+      <div class="data-note error-panel" id="errorPanel" role="alert" hidden>
+        <strong>Data tidak tersedia.</strong>
+        <span id="errorDetail"></span>
+      </div>
+
+      <section class="panel filters" aria-labelledby="filterTitle">
+        <div class="filters-head">
+          <h2 id="filterTitle">Filter Data</h2>
+          <p class="muted">
+            Filter bulan, jenis pelayanan, dan jenis kelamin. IKM, NRR, dan
+            klaster dihitung ulang dari data tersaring. Data diperbarui saat
+            halaman dibuka atau tombol Muat Ulang ditekan.
+          </p>
+        </div>
+        <div class="filter-grid">
+          <div class="filter">
+            <label for="filterMonth">Bulan</label>
+            <select id="filterMonth">
+              <option value="">Semua bulan</option>
+            </select>
+          </div>
+          <div class="filter">
+            <label for="filterService">Jenis Pelayanan</label>
+            <select id="filterService">
+              <option value="">Semua layanan</option>
+            </select>
+          </div>
+          <div class="filter">
+            <label for="filterGender">Jenis Kelamin</label>
+            <select id="filterGender">
+              <option value="">Semua</option>
+            </select>
+          </div>
+          <div class="filter">
+            <label for="filterK">Jumlah Klaster (k)</label>
+            <select id="filterK">
+              <option value="">Otomatis (Elbow + Silhouette)</option>
+            </select>
+          </div>
+          <div class="filter filter-actions">
+            <button type="button" class="btn-filter" id="resetFilter">Reset Filter</button>
+          </div>
+        </div>
+        <p class="filter-status" id="filterStatus">Menampilkan seluruh data.</p>
+      </section>
+
+      <section class="kpis" aria-label="Ringkasan utama">
+        <article class="kpi">
+          <div class="kpi-label">Responden Valid</div>
+          <div class="kpi-value" id="kpiValid">-</div>
+          <div class="kpi-sub">setelah filter</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Baris Dikeluarkan</div>
+          <div class="kpi-value" id="kpiExcluded">-</div>
+          <div class="kpi-sub">tidak lengkap / di luar 1&ndash;4</div>
+        </article>
+        <article class="kpi accent">
+          <div class="kpi-label">Indeks Kepuasan (IKM)</div>
+          <div class="kpi-value" id="kpiIkm">-</div>
+          <div class="kpi-sub">
+            <span class="kpi-cat" id="kpiIkmMutu">-</span>
+            <span id="kpiIkmKinerja"></span>
+          </div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Jumlah Klaster (k)</div>
+          <div class="kpi-value" id="kpiK">-</div>
+          <div class="kpi-sub" id="kpiSilhouette">-</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Perlu Perhatian</div>
+          <div class="kpi-value" id="kpiAttention">-</div>
+          <div class="kpi-sub" id="kpiAttentionSub">kelompok relatif lebih rendah</div>
+        </article>
+      </section>
+
+      <ul class="message-list" id="dataMessages" aria-label="Catatan data"></ul>
+
+      <section class="grid" aria-label="Grafik utama">
+        <article class="panel wide">
+          <h2>NRR per Unsur Pelayanan</h2>
+          <p class="muted">
+            Nilai rata-rata (NRR) sembilan unsur pada skala 1&ndash;4. Batang
+            pendek menandakan unsur yang perlu menjadi perhatian.
+          </p>
+          <div class="chart-host">
+            <canvas id="nrrChart" role="img" aria-label="Grafik batang NRR sembilan unsur pelayanan"></canvas>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>Tren IKM per Bulan</h2>
+          <p class="muted">
+            Perubahan IKM dari bulan ke bulan. Titik dengan anggota kurang dari
+            5 responden tidak ditampilkan.
+          </p>
+          <div class="chart-host">
+            <canvas id="trendChart" role="img" aria-label="Grafik garis tren IKM per bulan"></canvas>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>IKM per Jenis Layanan</h2>
+          <p class="muted">
+            Perbandingan IKM antar jenis layanan. Hanya layanan dengan anggota
+            minimal 5 responden yang ditampilkan.
+          </p>
+          <div class="chart-host">
+            <canvas id="serviceChart" role="img" aria-label="Grafik batang IKM per jenis layanan"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="clusterTitle">
+        <h2 id="clusterTitle">Hasil Pengelompokan K-Means</h2>
+        <p class="muted">
+          Klaster bersifat relatif, bukan kategori resmi IKM. Skor klaster
+          memakai skala 1&ndash;4 dan tidak dikonversi menjadi mutu A&ndash;D.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Ringkasan klaster K-Means</caption>
+            <thead>
+              <tr>
+                <th scope="col">Klaster</th>
+                <th scope="col">Label Relatif</th>
+                <th scope="col">Jumlah</th>
+                <th scope="col">Rata-rata Gabungan (1&ndash;4)</th>
+                <th scope="col">Perlu Perhatian</th>
+                <th scope="col">Prioritas Evaluasi</th>
+              </tr>
+            </thead>
+            <tbody id="clusterTableBody">
+              <tr><td colspan="6" class="muted">Menunggu hasil analisis&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cluster-alert" id="clusterAlert" hidden></p>
+
+        <h3>Karakteristik Antar Klaster</h3>
+        <div class="chart-host">
+          <canvas id="clusterChart" role="img" aria-label="Grafik perbandingan centroid antar klaster"></canvas>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Centroid rata-rata tiap unsur per klaster</caption>
+            <thead>
+              <tr>
+                <th scope="col">Klaster</th>
+                <th scope="col">U1</th>
+                <th scope="col">U2</th>
+                <th scope="col">U3</th>
+                <th scope="col">U4</th>
+                <th scope="col">U5</th>
+                <th scope="col">U6</th>
+                <th scope="col">U7</th>
+                <th scope="col">U8</th>
+                <th scope="col">U9</th>
+              </tr>
+            </thead>
+            <tbody id="centroidTableBody">
+              <tr><td colspan="10" class="muted">Menunggu hasil analisis&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="scatterPanel" hidden>
+        <h2>Diagram Sebar Titik Responden (Khusus Demo)</h2>
+        <p class="muted">
+          Hanya tersedia pada <strong>DATA SINTETIS (DEMO)</strong>. Setiap titik
+          adalah satu responden sintetis; klaster dengan anggota kurang dari 5
+          tidak ditampilkan titiknya.
+        </p>
+        <div class="chart-host">
+          <canvas id="scatterChart" role="img" aria-label="Diagram sebar responden sintetis dan centroid klaster"></canvas>
+        </div>
+        <div class="legend" id="scatterLegend"></div>
+      </section>
+
+      <details class="panel detail-panel" id="detailPanel">
+        <summary>Detail Evaluasi Klaster</summary>
+        <p class="muted">
+          Ambang P<sub>k</sub> &lt; 10% adalah kriteria peneliti, bukan ketentuan
+          baku metode Elbow. Uji sensitivitas memakai ambang 5%, 10%, dan 15%.
+        </p>
+        <div class="detail-grid">
+          <div>
+            <h3>Elbow: WCSS vs k</h3>
+            <div class="chart-host">
+              <canvas id="elbowChart" role="img" aria-label="Grafik Elbow WCSS terhadap k"></canvas>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Tabel P_k dan WCSS</caption>
+              <thead>
+                <tr>
+                  <th scope="col">k</th>
+                  <th scope="col">WCSS</th>
+                  <th scope="col">P_k</th>
+                </tr>
+              </thead>
+              <tbody id="elbowTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>Silhouette per k</h3>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Silhouette Score tiap kandidat k</caption>
+            <thead>
+              <tr>
+                <th scope="col">k</th>
+                <th scope="col">Silhouette</th>
+                <th scope="col">Interpretasi</th>
+              </tr>
+            </thead>
+            <tbody id="silhouetteTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3>Uji Sensitivitas Ambang Elbow</h3>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Hasil uji sensitivitas ambang Elbow</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ambang</th>
+                <th scope="col">Titik Siku (k)</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivityTableBody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <section class="grid">
+        <article class="panel explain">
+          <h2>Cara Membaca Dashboard</h2>
+          <ul>
+            <li>
+              <strong>IKM</strong> dihitung dari NRR sembilan unsur:
+              NRR<sub>i</sub> = rata-rata unsur, NRRT<sub>i</sub> = NRR<sub>i</sub>
+              &times; 1/9, IKM = (&sum; NRRT<sub>i</sub>) &times; 25. Nilai
+              ditampilkan 2 desimal.
+            </li>
+            <li>
+              <strong>Mutu A&ndash;D</strong> hanya berlaku untuk IKM agregat:
+              A 88,31&ndash;100,00; B 76,61&ndash;88,30; C 65,00&ndash;76,60;
+              D 25,00&ndash;64,99.
+            </li>
+            <li>
+              <strong>Skor klaster</strong> memakai skala 1&ndash;4 dan tidak
+              diberi mutu A&ndash;D. Label &ldquo;relatif lebih tinggi&rdquo; /
+              &ldquo;lebih rendah&rdquo; hanya perbandingan antar klaster.
+            </li>
+            <li>
+              <strong>Kelompok kecil</strong> (kurang dari 5 responden) tidak
+              dirinci. Ini ketentuan pragmatis, bukan jaminan anonimitas mutlak.
+            </li>
+          </ul>
+        </article>
+
+        <article class="panel explain">
+          <h2>Bagaimana K-Means Bekerja?</h2>
+          <ol>
+            <li>Fitur hanya U1&ndash;U9, tanpa normalisasi karena skalanya sama.</li>
+            <li>Inisialisasi <strong>K-Means++</strong>, lalu iterasi Lloyd sampai keanggotaan tetap atau 100 iterasi.</li>
+            <li>Dijalankan <strong>10 kali</strong> dengan PRNG ber-seed tetap; dipilih WCSS terendah.</li>
+            <li>k diuji 2 sampai k<sub>maks</sub> = min(6, &lfloor;n/5&rfloor;); Elbow dan Silhouette dipakai memilih k akhir.</li>
+            <li>Klaster kosong diinisialisasi ulang ke titik terjauh; klaster kosong/anggota tunggal tidak diprioritaskan.</li>
+          </ol>
+          <p class="muted">
+            Silhouette: 0,71&ndash;1,00 kuat; 0,51&ndash;0,70 wajar; 0,26&ndash;0,50
+            lemah; &le;0,25 tidak ada struktur klaster substansial.
+          </p>
+        </article>
+      </section>
+
+      <section class="panel explain">
+        <h2>Catatan dan Keterbatasan</h2>
+        <ul>
+          <li>
+            Klaster bersifat relatif, bukan kategori resmi IKM, dan bukan bukti
+            bahwa kelompok mewakili seluruh masyarakat; klaster bernilai relatif
+            lebih rendah tidak otomatis berarti tidak puas.
+          </li>
+          <li>
+            Skala penilaian bersifat ordinal, sedangkan jarak Euclidean
+            memperlakukan selisih skor sebagai jarak numerik.
+          </li>
+          <li>
+            Data aktual tidak memuat identitas, jawaban individu, maupun saran
+            bebas. Dashboard hanya menampilkan agregat.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="dash-footer">
+      Kantor Kecamatan Talun &mdash; Kabupaten Pekalongan<br />
+      Dashboard Monitoring IKM berbasis web &middot; K-Means &middot;
+      <a href="index.html" id="footerSurveyLink">Formulir Survei</a>
+    </footer>
+
+    <noscript>
+      <p class="wrap data-note">
+        Dashboard membutuhkan JavaScript untuk menampilkan hasil analisis.
+        Silakan aktifkan JavaScript pada peramban Saudara.
+      </p>
+    </noscript>
+
+    
+    
+    
+    
+    
+  <script>window.SKM_CONFIG={source:"gasRun",demo:false,publicRelease:false,dashboardEndpoint:"",surveyEndpoint:"",surveyUrl:""};</script>
+<script>
+/*!
+ * core/ikm_kmeans.js
+ * Modul inti perhitungan Indeks Kepuasan Masyarakat (IKM) dan K-Means.
+ *
+ * Modul ini murni: tidak mengakses DOM, jaringan, localStorage, atau
+ * Google Apps Script. Dipakai oleh:
+ *   - browser (dashboard demo sintetis),
+ *   - Node.js (tests/run-tests.js),
+ *   - Google Apps Script (salinan gas/Core.gs hasil scripts/build-gas.js).
+ *
+ * Referensi:
+ *   - PermenPANRB No. 14 Tahun 2017 (IKM, 9 unsur, skala 1-4).
+ *   - K-Means++ (Arthur & Vassilvitskii, 2007) + Lloyd (1957).
+ *   - Silhouette (Rousseeuw, 1987); interpretasi Kaufman & Rousseeuw (1990).
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.SKM_CORE = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var UNSUR = [
+    { kode: "U1", nama: "Persyaratan" },
+    { kode: "U2", nama: "Sistem, mekanisme, dan prosedur" },
+    { kode: "U3", nama: "Waktu penyelesaian" },
+    { kode: "U4", nama: "Biaya/tarif" },
+    { kode: "U5", nama: "Produk spesifikasi jenis pelayanan" },
+    { kode: "U6", nama: "Kompetensi pelaksana" },
+    { kode: "U7", nama: "Perilaku pelaksana" },
+    { kode: "U8", nama: "Penanganan pengaduan, saran, dan masukan" },
+    { kode: "U9", nama: "Sarana dan prasarana" },
+  ];
+
+  var U_CODES = UNSUR.map(function (u) {
+    return u.kode;
+  });
+  var KOLOM_IDENTITAS = ["bulan", "jenis_pelayanan", "jenis_kelamin"];
+  var KOLOM_WAJIB = KOLOM_IDENTITAS.concat(U_CODES);
+  var MIN_IKM = 5;
+  var MIN_KMEANS = 10;
+  var KMAKS_GLOBAL = 6;
+  var MAKS_ITERASI = 100;
+  var RESTART = 10;
+  var SEED_BAWAAN = 20261030;
+  var AMBANG_ELBOW = 10;
+
+  var LABEL_MUTU = {
+    A: "Sangat baik",
+    B: "Baik",
+    C: "Kurang baik",
+    D: "Tidak baik",
+  };
+
+  // -------------------------------------------------------------------------
+  // Utilitas umum
+  // -------------------------------------------------------------------------
+
+  function round(v, digit) {
+    var f = Math.pow(10, digit == null ? 2 : digit);
+    return Math.round((v + Number.EPSILON) * f) / f;
+  }
+
+  function mean(arr) {
+    if (!arr || !arr.length) return 0;
+    var total = 0;
+    for (var i = 0; i < arr.length; i++) total += arr[i];
+    return total / arr.length;
+  }
+
+  function clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function pad2(n) {
+    return (n < 10 ? "0" : "") + n;
+  }
+
+  function isBlank(v) {
+    return v === null || v === undefined || String(v).trim() === "";
+  }
+
+  function cleanText(v) {
+    return String(v == null ? "" : v)
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function normalizeHeader(v) {
+    var s = cleanText(v).toLowerCase().replace(/\s+/g, "_");
+    if (/^u[1-9]$/.test(s)) return s.toUpperCase();
+    return s;
+  }
+
+  function uniqueSorted(arr) {
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = arr[i];
+      if (v !== "" && !seen[v]) {
+        seen[v] = true;
+        out.push(v);
+      }
+    }
+    out.sort(function (a, b) {
+      return a.localeCompare(b, "id");
+    });
+    return out;
+  }
+
+  function indexOf(arr, v) {
+    for (var i = 0; i < arr.length; i++) if (arr[i] === v) return i;
+    return -1;
+  }
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function dist2(a, b) {
+    var s = 0;
+    for (var i = 0; i < a.length; i++) {
+      var d = a[i] - b[i];
+      s += d * d;
+    }
+    return s;
+  }
+
+  function dist(a, b) {
+    return Math.sqrt(dist2(a, b));
+  }
+
+  // -------------------------------------------------------------------------
+  // Pembacaan tabel (lembar turunan)
+  // -------------------------------------------------------------------------
+
+  function parseScore(v) {
+    if (typeof v === "number") {
+      return Number.isInteger(v) && v >= 1 && v <= 4 ? v : null;
+    }
+    if (typeof v === "string") {
+      var s = v.trim();
+      if (!/^[1-4](\.0+)?$/.test(s)) return null;
+      return parseInt(s, 10);
+    }
+    return null;
+  }
+
+  function parseMonth(v) {
+    if (Object.prototype.toString.call(v) === "[object Date]") {
+      if (isNaN(v.getTime())) return "";
+      return v.getFullYear() + "-" + pad2(v.getMonth() + 1);
+    }
+    var s = cleanText(v);
+    var m = s.match(/^(\d{4})-(\d{1,2})$/);
+    if (!m) return "";
+    var bulan = parseInt(m[2], 10);
+    if (bulan < 1 || bulan > 12) return "";
+    return m[1] + "-" + pad2(bulan);
+  }
+
+  /**
+   * Mengubah matriks sheet (baris pertama header) menjadi baris tervalidasi.
+   * Baris dengan U1..U9 tidak lengkap / bukan bilangan bulat 1..4 dikeluarkan.
+   *
+   * @param {Array<Array>} matrix
+   * @param {{strictHeaders?: boolean}} [opts]
+   * @returns {{ok:true, rows:Array, excluded:number, headers:string[]}
+   *          |{ok:false, error:string}}
+   */
+  function parseTable(matrix, opts) {
+    opts = opts || {};
+    if (!Array.isArray(matrix) || !matrix.length) {
+      return { ok: false, error: "Lembar data kosong." };
+    }
+
+    var headerRow = matrix[0] || [];
+    var headers = [];
+    var index = {};
+    var used = [];
+    var i;
+    var r;
+
+    for (i = 0; i < headerRow.length; i++) {
+      var h = normalizeHeader(headerRow[i]);
+      headers.push(h);
+      if (h) {
+        if (index[h] !== undefined) {
+          return { ok: false, error: "Kolom ganda pada header: " + h + "." };
+        }
+        index[h] = i;
+      }
+    }
+
+    // Kolom dianggap terpakai hanya bila ada isinya. Kolom tambahan yang
+    // kosong (termasuk yang punya header) diabaikan; kolom tambahan berisi
+    // data ditolak oleh pemeriksaan strictHeaders di bawah.
+    for (i = 0; i < headerRow.length; i++) {
+      for (r = 1; r < matrix.length; r++) {
+        if (!isBlank((matrix[r] || [])[i])) {
+          used.push(i);
+          break;
+        }
+      }
+    }
+
+    if (opts.strictHeaders !== false) {
+      for (i = 0; i < used.length; i++) {
+        var kolom = headers[used[i]];
+        if (!kolom) {
+          return {
+            ok: false,
+            error: "Ada kolom tanpa nama yang berisi data. Lembar turunan harus memakai kolom persis.",
+          };
+        }
+        if (indexOf(KOLOM_WAJIB, kolom) === -1) {
+          return {
+            ok: false,
+            error:
+              "Kolom di luar skema lembar turunan: " +
+              kolom +
+              ". Hanya bulan, jenis_pelayanan, jenis_kelamin, dan U1..U9.",
+          };
+        }
+      }
+    }
+
+    var missing = [];
+    for (i = 0; i < KOLOM_WAJIB.length; i++) {
+      if (index[KOLOM_WAJIB[i]] === undefined) missing.push(KOLOM_WAJIB[i]);
+    }
+    if (missing.length) {
+      return {
+        ok: false,
+        error: "Kolom wajib tidak ditemukan: " + missing.join(", ") + ".",
+      };
+    }
+
+    var rows = [];
+    var excluded = 0;
+
+    for (r = 1; r < matrix.length; r++) {
+      var raw = matrix[r] || [];
+      var adaIsi = false;
+      for (i = 0; i < used.length; i++) {
+        if (!isBlank(raw[used[i]])) {
+          adaIsi = true;
+          break;
+        }
+      }
+      if (!adaIsi) continue;
+
+      var row = {};
+      var valid = true;
+      for (i = 0; i < KOLOM_IDENTITAS.length; i++) {
+        var key = KOLOM_IDENTITAS[i];
+        var nilai = cleanText(raw[index[key]]);
+        if (key === "bulan") nilai = parseMonth(raw[index[key]]);
+        row[key] = nilai;
+      }
+      if (!row.jenis_pelayanan) row.jenis_pelayanan = "Tidak disebutkan";
+      if (!row.jenis_kelamin) row.jenis_kelamin = "Tidak disebutkan";
+
+      for (i = 0; i < U_CODES.length; i++) {
+        var skor = parseScore(raw[index[U_CODES[i]]]);
+        if (skor === null) {
+          valid = false;
+          break;
+        }
+        row[U_CODES[i]] = skor;
+      }
+
+      if (!valid) {
+        excluded++;
+        continue;
+      }
+      rows.push(row);
+    }
+
+    return { ok: true, rows: rows, excluded: excluded, headers: headers };
+  }
+
+  function buildOptions(rows) {
+    var bulan = [];
+    var layanan = [];
+    var gender = [];
+    for (var i = 0; i < rows.length; i++) {
+      bulan.push(rows[i].bulan);
+      layanan.push(rows[i].jenis_pelayanan);
+      gender.push(rows[i].jenis_kelamin);
+    }
+    return {
+      bulan: uniqueSorted(bulan),
+      jenis_pelayanan: uniqueSorted(layanan),
+      jenis_kelamin: uniqueSorted(gender),
+    };
+  }
+
+  function validateQuery(params, options) {
+    params = params || {};
+    options = options || { bulan: [], jenis_pelayanan: [], jenis_kelamin: [] };
+    var allowed = ["bulan", "jenis_pelayanan", "jenis_kelamin", "k"];
+    var keys = Object.keys(params);
+    for (var i = 0; i < keys.length; i++) {
+      if (indexOf(allowed, keys[i]) === -1) {
+        return {
+          ok: false,
+          error: "Parameter tidak diizinkan: " + keys[i] + ".",
+        };
+      }
+    }
+
+    var query = {
+      bulan: cleanText(params.bulan),
+      jenis_pelayanan: cleanText(params.jenis_pelayanan),
+      jenis_kelamin: cleanText(params.jenis_kelamin),
+      k: "",
+    };
+
+    if (query.bulan && indexOf(options.bulan, query.bulan) === -1) {
+      return { ok: false, error: "Nilai filter bulan tidak dikenal." };
+    }
+    if (
+      query.jenis_pelayanan &&
+      indexOf(options.jenis_pelayanan, query.jenis_pelayanan) === -1
+    ) {
+      return { ok: false, error: "Nilai filter jenis pelayanan tidak dikenal." };
+    }
+    if (
+      query.jenis_kelamin &&
+      indexOf(options.jenis_kelamin, query.jenis_kelamin) === -1
+    ) {
+      return { ok: false, error: "Nilai filter jenis kelamin tidak dikenal." };
+    }
+
+    var kRaw = params.k;
+    if (!isBlank(kRaw)) {
+      var kStr = cleanText(kRaw);
+      if (!/^\d+$/.test(kStr)) {
+        return { ok: false, error: "Parameter k harus bilangan bulat." };
+      }
+      var k = parseInt(kStr, 10);
+      if (k < 2) {
+        return { ok: false, error: "Parameter k minimal 2." };
+      }
+      query.k = k;
+    }
+
+    return { ok: true, query: query };
+  }
+
+  function filterRows(rows, query, abaikan) {
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (abaikan !== "bulan" && query.bulan && r.bulan !== query.bulan) continue;
+      if (
+        abaikan !== "jenis_pelayanan" &&
+        query.jenis_pelayanan &&
+        r.jenis_pelayanan !== query.jenis_pelayanan
+      ) {
+        continue;
+      }
+      if (
+        abaikan !== "jenis_kelamin" &&
+        query.jenis_kelamin &&
+        r.jenis_kelamin !== query.jenis_kelamin
+      ) {
+        continue;
+      }
+      out.push(r);
+    }
+    return out;
+  }
+
+  function prepareQuery(rows, params, options) {
+    var v = validateQuery(params, options);
+    if (!v.ok) return v;
+    var filtered = filterRows(rows, v.query);
+    var kmax = Math.min(KMAKS_GLOBAL, Math.floor(filtered.length / 5));
+    if (v.query.k !== "" && (v.query.k > kmax || kmax < 2)) {
+      return {
+        ok: false,
+        error:
+          kmax < 2
+            ? "Parameter k tidak tersedia karena jumlah data belum mencukupi."
+            : "Parameter k di luar rentang 2.." + kmax + ".",
+      };
+    }
+    return {
+      ok: true,
+      query: v.query,
+      rows: filtered,
+      kmax: kmax,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // IKM (PermenPANRB 14/2017)
+  // -------------------------------------------------------------------------
+
+  function computeNRR(rows) {
+    var nrr = [];
+    for (var i = 0; i < U_CODES.length; i++) {
+      var total = 0;
+      for (var j = 0; j < rows.length; j++) total += rows[j][U_CODES[i]];
+      nrr.push(rows.length ? total / rows.length : 0);
+    }
+    return nrr;
+  }
+
+  /** IKM = (jumlah NRR_i x 1/9) x 25, tanpa pembulatan antara. */
+  function computeIKMFromNRR(nrr) {
+    var total = 0;
+    for (var i = 0; i < nrr.length; i++) total += nrr[i] / 9;
+    return total * 25;
+  }
+
+  /** Mutu dipetakan dari nilai yang SUDAH dibulatkan 2 desimal. */
+  function mutuFromIKM(value) {
+    var v = round(value, 2);
+    if (v >= 88.31) return { mutu: "A", kinerja: LABEL_MUTU.A };
+    if (v >= 76.61) return { mutu: "B", kinerja: LABEL_MUTU.B };
+    if (v >= 65.0) return { mutu: "C", kinerja: LABEL_MUTU.C };
+    if (v >= 25.0) return { mutu: "D", kinerja: LABEL_MUTU.D };
+    return { mutu: "D", kinerja: LABEL_MUTU.D };
+  }
+
+  function interpretSilhouette(s) {
+    if (s === null || s === undefined || isNaN(s)) return null;
+    if (s >= 0.71) return "kuat";
+    if (s >= 0.51) return "wajar (cukup baik)";
+    if (s >= 0.26) return "lemah";
+    return "tidak ada struktur klaster substansial";
+  }
+
+  function labelForRank(pos, total) {
+    if (pos === 0) return "penilaian relatif lebih tinggi";
+    if (pos === total - 1) return "penilaian relatif lebih rendah";
+    return "menengah";
+  }
+
+  // -------------------------------------------------------------------------
+  // K-Means++ dan Lloyd
+  // -------------------------------------------------------------------------
+
+  function kmeansPlusPlus(points, k, rng) {
+    var n = points.length;
+    var centroids = [points[Math.floor(rng() * n)].slice()];
+    var jarak = new Array(n);
+    var i;
+    for (i = 0; i < n; i++) jarak[i] = dist2(points[i], centroids[0]);
+
+    while (centroids.length < k) {
+      var total = 0;
+      for (i = 0; i < n; i++) total += jarak[i];
+      var idx = 0;
+      if (total <= 0) {
+        // Semua titik identik: pilih indeks yang belum menjadi centroid.
+        var dipakai = {};
+        for (i = 0; i < centroids.length; i++) {
+          for (var j = 0; j < n; j++) {
+            if (dist2(points[j], centroids[i]) === 0) dipakai[j] = true;
+          }
+        }
+        idx = 0;
+        while (idx < n && dipakai[idx]) idx++;
+        if (idx >= n) idx = centroids.length % n;
+      } else {
+        var target = rng() * total;
+        var kumulatif = 0;
+        for (i = 0; i < n; i++) {
+          kumulatif += jarak[i];
+          if (kumulatif >= target) {
+            idx = i;
+            break;
+          }
+        }
+      }
+      var baru = points[idx].slice();
+      centroids.push(baru);
+      for (i = 0; i < n; i++) {
+        var d = dist2(points[i], baru);
+        if (d < jarak[i]) jarak[i] = d;
+      }
+    }
+    return centroids;
+  }
+
+  function assignAll(points, centroids) {
+    var assign = new Array(points.length);
+    for (var i = 0; i < points.length; i++) {
+      var best = 0;
+      var bestD = Infinity;
+      for (var c = 0; c < centroids.length; c++) {
+        var d = dist2(points[i], centroids[c]);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      assign[i] = best;
+    }
+    return assign;
+  }
+
+  function clusterSizes(assign, k) {
+    var sizes = new Array(k);
+    for (var c = 0; c < k; c++) sizes[c] = 0;
+    for (var i = 0; i < assign.length; i++) sizes[assign[i]]++;
+    return sizes;
+  }
+
+  function updateCentroids(points, assign, k, previous) {
+    var sums = new Array(k);
+    var counts = new Array(k);
+    var i;
+    var c;
+    for (c = 0; c < k; c++) {
+      sums[c] = new Array(points[0].length);
+      for (i = 0; i < points[0].length; i++) sums[c][i] = 0;
+      counts[c] = 0;
+    }
+    for (i = 0; i < points.length; i++) {
+      c = assign[i];
+      counts[c]++;
+      for (var d = 0; d < points[i].length; d++) sums[c][d] += points[i][d];
+    }
+    var out = new Array(k);
+    for (c = 0; c < k; c++) {
+      if (!counts[c]) {
+        out[c] = previous && previous[c] ? previous[c].slice() : points[0].slice();
+      } else {
+        out[c] = sums[c].map(function (v) {
+          return v / counts[c];
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Reinisialisasi centroid kosong ke titik terjauh dari centroid terdekat.
+   * Titik yang masih menjadi anggota tunggal klaster lain dihindari bila ada.
+   */
+  function reinitEmpty(points, assign, centroids, kosong) {
+    var i;
+    var c;
+    for (var e = 0; e < kosong.length; e++) {
+      c = kosong[e];
+      var sizes = clusterSizes(assign, centroids.length);
+      var bestIdx = -1;
+      var bestD = -1;
+      for (i = 0; i < points.length; i++) {
+        if (sizes[assign[i]] <= 1) continue;
+        var minD = Infinity;
+        for (var j = 0; j < centroids.length; j++) {
+          if (j === c) continue;
+          var d = dist2(points[i], centroids[j]);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestD) {
+          bestD = minD;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) {
+        // Semua klaster lain beranggota tunggal; pilih titik terjauh apa pun.
+        for (i = 0; i < points.length; i++) {
+          var minAll = Infinity;
+          for (var j2 = 0; j2 < centroids.length; j2++) {
+            if (j2 === c) continue;
+            var dd = dist2(points[i], centroids[j2]);
+            if (dd < minAll) minAll = dd;
+          }
+          if (minAll > bestD) {
+            bestD = minAll;
+            bestIdx = i;
+          }
+        }
+      }
+      if (bestIdx >= 0) centroids[c] = points[bestIdx].slice();
+    }
+  }
+
+  function wcssOf(points, assign, centroids) {
+    var total = 0;
+    for (var i = 0; i < points.length; i++) {
+      total += dist2(points[i], centroids[assign[i]]);
+    }
+    return total;
+  }
+
+  function runKMeans(points, k, seed) {
+    var n = points.length;
+    if (!n || k < 1 || k > n) return null;
+    var rng = mulberry32((seed == null ? SEED_BAWAAN : seed) >>> 0);
+    var centroids = kmeansPlusPlus(points, k, rng);
+    var assign = new Array(n);
+    for (var i = 0; i < n; i++) assign[i] = -1;
+    var iterasi = 0;
+    var berubah = true;
+
+    while (iterasi < MAKS_ITERASI && berubah) {
+      iterasi++;
+      var baru = assignAll(points, centroids);
+      var kosong = [];
+      var sizes = clusterSizes(baru, k);
+      for (var c = 0; c < k; c++) if (sizes[c] === 0) kosong.push(c);
+      if (kosong.length) {
+        reinitEmpty(points, baru, centroids, kosong);
+        baru = assignAll(points, centroids);
+        sizes = clusterSizes(baru, k);
+      }
+      berubah = false;
+      for (i = 0; i < n; i++) {
+        if (baru[i] !== assign[i]) {
+          berubah = true;
+          break;
+        }
+      }
+      assign = baru;
+      centroids = updateCentroids(points, assign, k, centroids);
+    }
+
+    // Pastikan centroid akhir benar-benar rata-rata anggota.
+    centroids = updateCentroids(points, assign, k, centroids);
+    var finalSizes = clusterSizes(assign, k);
+    var empty = [];
+    for (var c2 = 0; c2 < k; c2++) if (finalSizes[c2] === 0) empty.push(c2);
+
+    return {
+      k: k,
+      assignments: assign,
+      sizes: finalSizes,
+      centroids: centroids,
+      wcss: wcssOf(points, assign, centroids),
+      iterations: iterasi,
+      emptyClusters: empty,
+      singleton: finalSizes.some(function (s) {
+        return s === 1;
+      }),
+    };
+  }
+
+  function runKMeansBest(points, k, seed, restarts) {
+    var jumlah = restarts || RESTART;
+    var best = null;
+    for (var r = 0; r < jumlah; r++) {
+      var s = ((seed == null ? SEED_BAWAAN : seed) + r * 7919) >>> 0;
+      var hasil = runKMeans(points, k, s);
+      if (!hasil) continue;
+      if (!best || hasil.wcss < best.wcss) best = hasil;
+    }
+    return best;
+  }
+
+  function silhouetteScore(points, assignments) {
+    var n = points.length;
+    if (n < 2) return null;
+    var k = 0;
+    for (var i = 0; i < n; i++) if (assignments[i] + 1 > k) k = assignments[i] + 1;
+    if (k < 2) return null;
+    var sizes = clusterSizes(assignments, k);
+    var semuaSingleton = true;
+    for (var c = 0; c < k; c++) if (sizes[c] > 1) semuaSingleton = false;
+    if (semuaSingleton) return null;
+
+    var total = 0;
+    for (i = 0; i < n; i++) {
+      var ci = assignments[i];
+      var a = 0;
+      if (sizes[ci] <= 1) {
+        total += 0;
+        continue;
+      }
+      for (var j = 0; j < n; j++) {
+        if (j !== i && assignments[j] === ci) a += dist(points[i], points[j]);
+      }
+      a = a / (sizes[ci] - 1);
+
+      var b = Infinity;
+      for (c = 0; c < k; c++) {
+        if (c === ci || !sizes[c]) continue;
+        var sum = 0;
+        for (j = 0; j < n; j++) {
+          if (assignments[j] === c) sum += dist(points[i], points[j]);
+        }
+        var rata = sum / sizes[c];
+        if (rata < b) b = rata;
+      }
+      var denom = Math.max(a, b);
+      total += denom > 0 ? (b - a) / denom : 0;
+    }
+    return total / n;
+  }
+
+  // -------------------------------------------------------------------------
+  // Analisis agregat
+  // -------------------------------------------------------------------------
+
+  function ikmDariBaris(rows) {
+    if (rows.length < MIN_IKM) return null;
+    return round(computeIKMFromNRR(computeNRR(rows)), 2);
+  }
+
+  function buildTrend(validRows, options, query) {
+    var dasar = filterRows(validRows, query, "bulan");
+    return options.bulan.map(function (b) {
+      var subset = [];
+      for (var i = 0; i < dasar.length; i++) {
+        if (dasar[i].bulan === b) subset.push(dasar[i]);
+      }
+      var nilai = ikmDariBaris(subset);
+      return nilai === null
+        ? { bulan: b, ikm: null, suppressed: true }
+        : { bulan: b, ikm: nilai, suppressed: false };
+    });
+  }
+
+  function buildPerLayanan(validRows, options, query) {
+    var dasar = filterRows(validRows, query, "jenis_pelayanan");
+    return options.jenis_pelayanan.map(function (layanan) {
+      var subset = [];
+      for (var i = 0; i < dasar.length; i++) {
+        if (dasar[i].jenis_pelayanan === layanan) subset.push(dasar[i]);
+      }
+      var nilai = ikmDariBaris(subset);
+      return nilai === null
+        ? { layanan: layanan, ikm: null, suppressed: true }
+        : { layanan: layanan, ikm: nilai, suppressed: false };
+    });
+  }
+
+  function elbowK(entries, threshold) {
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].pk !== null && entries[i].pk < threshold) {
+        return entries[i].k;
+      }
+    }
+    return entries.length ? entries[entries.length - 1].k : 0;
+  }
+
+  function emptyKmeans(status) {
+    return {
+      status: status,
+      k: null,
+      silhouette: null,
+      interpretasiSilhouette: null,
+      struktur: "tidak_substansial",
+      elbow: [],
+      silhouetteByK: [],
+      sensitivitas: {},
+      klaster: [],
+    };
+  }
+
+  function buildKmeans(points, kmax, seed, kManual, rawNrr, pesan) {
+    var runs = {};
+    var k;
+    for (k = 2; k <= kmax + 1; k++) {
+      runs[k] = runKMeansBest(points, k, seed + k * 1000003, RESTART);
+    }
+
+    var elbow = [];
+    for (k = 2; k <= kmax; k++) {
+      var wcss = runs[k] ? runs[k].wcss : 0;
+      var wcssNext = runs[k + 1] ? runs[k + 1].wcss : 0;
+      var pk = wcss > 0 ? ((wcss - wcssNext) / wcss) * 100 : 0;
+      elbow.push({ k: k, wcss: round(wcss, 4), pk: round(pk, 2) });
+    }
+
+    var silhouetteByK = [];
+    var silMap = {};
+    for (k = 2; k <= kmax; k++) {
+      var s = runs[k] ? silhouetteScore(points, runs[k].assignments) : null;
+      silMap[k] = s;
+      silhouetteByK.push({
+        k: k,
+        silhouette: s === null ? null : round(s, 4),
+        interpretasi: interpretSilhouette(s),
+      });
+    }
+
+    function silScore(kk) {
+      return silMap[kk] === null || silMap[kk] === undefined
+        ? -Infinity
+        : silMap[kk];
+    }
+
+    function kandidatBermasalah(kk) {
+      var run = runs[kk];
+      if (!run) return true;
+      return run.emptyClusters.length > 0 || run.singleton;
+    }
+
+    var kElbow = elbowK(elbow, AMBANG_ELBOW);
+    var sensitivitas = {
+      "5": elbowK(elbow, 5),
+      "10": elbowK(elbow, AMBANG_ELBOW),
+      "15": elbowK(elbow, 15),
+    };
+
+    var kFinal;
+    if (kManual) {
+      kFinal = kManual;
+      if (kandidatBermasalah(kFinal)) {
+        pesan.push(
+          "Kandidat k = " +
+            kFinal +
+            " perlu dievaluasi karena menghasilkan klaster kosong atau beranggota tunggal."
+        );
+      }
+      pesan.push("Jumlah klaster memakai pilihan manual k = " + kFinal + ".");
+    } else {
+      var kandidat = [kElbow - 1, kElbow, kElbow + 1].filter(function (kk) {
+        return kk >= 2 && kk <= kmax;
+      });
+      if (!kandidat.length) kandidat = [clamp(kElbow, 2, kmax)];
+
+      var layak = kandidat.filter(function (kk) {
+        return !kandidatBermasalah(kk);
+      });
+      if (!layak.length) {
+        layak = kandidat.slice();
+        pesan.push(
+          "Semua kandidat k pada sekitar titik siku menghasilkan klaster kosong atau beranggota tunggal; hasil perlu dievaluasi."
+        );
+      }
+
+      kFinal = layak[0];
+      var skorTerbaik = silScore(kFinal);
+      for (var i = 1; i < layak.length; i++) {
+        var kk = layak[i];
+        var skor = silScore(kk);
+        if (
+          skor > skorTerbaik + 1e-12 ||
+          (Math.abs(skor - skorTerbaik) <= 1e-12 &&
+            Math.abs(kk - kElbow) < Math.abs(kFinal - kElbow))
+        ) {
+          kFinal = kk;
+          skorTerbaik = skor;
+        }
+      }
+    }
+
+    var run = runs[kFinal];
+    var order = [];
+    for (k = 0; k < kFinal; k++) order.push(k);
+    order.sort(function (a, b) {
+      var beda = mean(run.centroids[b]) - mean(run.centroids[a]);
+      return Math.abs(beda) < 1e-12 ? a - b : beda;
+    });
+
+    var toSorted = {};
+    for (i = 0; i < order.length; i++) toSorted[order[i]] = i;
+
+    var overallMean = mean(rawNrr);
+    var adaTersembunyi = false;
+
+    var klaster = order.map(function (rawIdx, pos) {
+      var ukuran = run.sizes[rawIdx];
+      var tampil = ukuran >= MIN_IKM;
+      if (!tampil) adaTersembunyi = true;
+      var centroid = run.centroids[rawIdx];
+      var rata = mean(centroid);
+      var perlu = tampil && rata < overallMean;
+      var prioritas = null;
+      if (perlu) {
+        var selisihMaks = -Infinity;
+        var idxMaks = 0;
+        for (var d = 0; d < rawNrr.length; d++) {
+          var selisih = rawNrr[d] - centroid[d];
+          if (selisih > selisihMaks) {
+            selisihMaks = selisih;
+            idxMaks = d;
+          }
+        }
+        prioritas = {
+          kode: UNSUR[idxMaks].kode,
+          unsur: UNSUR[idxMaks].nama,
+          selisih: round(rawNrr[idxMaks] - centroid[idxMaks], 4),
+        };
+      }
+      return {
+        id: "K" + (pos + 1),
+        label: tampil ? labelForRank(pos, order.length) : "kurang dari 5 responden",
+        ukuran: tampil ? ukuran : "<5",
+        rataGabungan: tampil ? round(rata, 4) : null,
+        centroid: tampil
+          ? centroid.map(function (v) {
+              return round(v, 4);
+            })
+          : null,
+        perluPerhatian: perlu,
+        unsurPrioritas: prioritas,
+      };
+    });
+
+    if (adaTersembunyi) {
+      pesan.push(
+        "Satu atau lebih klaster disembunyikan karena beranggota kurang dari 5 responden."
+      );
+    }
+
+    var silFinal = silMap[kFinal];
+    var silRound = silFinal === null ? null : round(silFinal, 4);
+    var struktur = silRound !== null && silRound > 0.25 ? "ok" : "tidak_substansial";
+    if (struktur === "tidak_substansial") {
+      pesan.push(
+        "Pemisahan klaster belum menunjukkan struktur substansial (Silhouette <= 0,25). Hindari interpretasi berlebihan."
+      );
+    }
+
+    return {
+      kmeans: {
+        status: "ok",
+        k: kFinal,
+        silhouette: silRound,
+        interpretasiSilhouette: interpretSilhouette(silFinal),
+        struktur: struktur,
+        elbow: elbow,
+        silhouetteByK: silhouetteByK,
+        sensitivitas: sensitivitas,
+        klaster: klaster,
+      },
+      internal: {
+        points: points,
+        assignments: run.assignments,
+        sizes: run.sizes,
+        centroids: run.centroids,
+        toSorted: toSorted,
+        exposed: order.map(function (rawIdx) {
+          return run.sizes[rawIdx] >= MIN_IKM;
+        }),
+      },
+    };
+  }
+
+  /**
+   * Menjalankan seluruh analisis agregat untuk data tersaring.
+   *
+   * @param {Array} validRows baris valid hasil parseTable
+   * @param {Object} params parameter filter mentah
+   * @param {Object} options daftar nilai filter dari seluruh data
+   * @param {{sumber?:string, generatedAt?:string, nExcluded?:number, seed?:number}} meta
+   */
+  function runAnalysis(validRows, params, options, meta) {
+    meta = meta || {};
+    var prep = prepareQuery(validRows, params, options);
+    if (!prep.ok) return { ok: false, error: prep.error };
+
+    var query = prep.query;
+    var rows = prep.rows;
+    var n = rows.length;
+    var pesan = [];
+
+    var rawNrr = n > 0 ? computeNRR(rows) : null;
+    var ikm = null;
+    var nrrKeluar = null;
+    if (n >= MIN_IKM) {
+      var nilai = round(computeIKMFromNRR(rawNrr), 2);
+      var mutu = mutuFromIKM(nilai);
+      ikm = { value: nilai, mutu: mutu.mutu, kinerja: mutu.kinerja };
+      nrrKeluar = rawNrr.map(function (v) {
+        return round(v, 4);
+      });
+    } else {
+      rawNrr = null;
+      pesan.push(
+        "Data tidak cukup (kurang dari 5 responden setelah filter). Hasil IKM tidak ditampilkan."
+      );
+    }
+
+    var tren = buildTrend(validRows, options, query);
+    var perLayanan = buildPerLayanan(validRows, options, query);
+    var adaTersembunyi = false;
+    for (var i = 0; i < tren.length; i++) if (tren[i].suppressed) adaTersembunyi = true;
+    for (i = 0; i < perLayanan.length; i++) {
+      if (perLayanan[i].suppressed) adaTersembunyi = true;
+    }
+    if (adaTersembunyi) {
+      pesan.push(
+        "Titik tren atau batang layanan yang beranggota kurang dari 5 responden tidak ditampilkan rinciannya."
+      );
+    }
+
+    var kmeans;
+    var internal = null;
+    if (n < MIN_IKM) {
+      kmeans = emptyKmeans("tidak_tersedia");
+    } else if (n < MIN_KMEANS) {
+      kmeans = emptyKmeans("data_belum_cukup");
+      pesan.push(
+        "Jumlah data belum mencukupi untuk pengelompokan K-Means (minimal 10 responden)."
+      );
+    } else {
+      var points = rows.map(function (r) {
+        return U_CODES.map(function (kode) {
+          return r[kode];
+        });
+      });
+      var hasil = buildKmeans(
+        points,
+        prep.kmax,
+        meta.seed == null ? SEED_BAWAAN : meta.seed,
+        query.k === "" ? null : query.k,
+        rawNrr,
+        pesan
+      );
+      kmeans = hasil.kmeans;
+      internal = hasil.internal;
+    }
+
+    var data = {
+      ok: true,
+      generatedAt: meta.generatedAt || new Date().toISOString(),
+      sumber: meta.sumber || "sintetis",
+      filter: {
+        bulan: query.bulan,
+        jenis_pelayanan: query.jenis_pelayanan,
+        jenis_kelamin: query.jenis_kelamin,
+      },
+      options: options,
+      n_valid: n,
+      n_excluded: meta.nExcluded || 0,
+      ikm: ikm,
+      nrr: nrrKeluar,
+      trenBulanan: tren,
+      perLayanan: perLayanan,
+      kmeans: kmeans,
+      pesan: pesan,
+    };
+
+    return { ok: true, data: data, internal: internal };
+  }
+
+  // -------------------------------------------------------------------------
+  // Validasi bentuk JSON agregat
+  // -------------------------------------------------------------------------
+
+  var KUNCI_TERLARANG = [
+    "rows",
+    "row",
+    "respondents",
+    "respondent",
+    "responden",
+    "nama",
+    "tanggal",
+    "saran",
+    "usia",
+    "pekerjaan",
+    "pendidikan",
+    "data",
+  ];
+
+  function cariKunciTerlarang(obj, depth) {
+    if (!obj || typeof obj !== "object" || depth > 8) return null;
+    var keys = Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i].toLowerCase();
+      if (indexOf(KUNCI_TERLARANG, k) !== -1 || /^u[1-9]$/.test(k)) {
+        return keys[i];
+      }
+      var anak = cariKunciTerlarang(obj[keys[i]], depth + 1);
+      if (anak) return anak;
+    }
+    return null;
+  }
+
+  function validateAggregate(data) {
+    if (!data || typeof data !== "object") {
+      return { ok: false, error: "Data tidak tersedia." };
+    }
+    if (data.ok !== true) return { ok: false, error: "Data tidak tersedia." };
+    if (data.sumber !== "sintetis" && data.sumber !== "aktual") {
+      return { ok: false, error: "Sumber data tidak dikenali." };
+    }
+    if (typeof data.n_valid !== "number" || data.n_valid < 0) {
+      return { ok: false, error: "Jumlah responden valid tidak valid." };
+    }
+    if (data.n_excluded === null || data.n_excluded === undefined) {
+      return { ok: false, error: "Jumlah baris dikeluarkan tidak valid." };
+    }
+    if (
+      !data.options ||
+      !Array.isArray(data.options.bulan) ||
+      !Array.isArray(data.options.jenis_pelayanan) ||
+      !Array.isArray(data.options.jenis_kelamin)
+    ) {
+      return { ok: false, error: "Daftar opsi filter tidak valid." };
+    }
+    if (!Array.isArray(data.trenBulanan) || !Array.isArray(data.perLayanan)) {
+      return { ok: false, error: "Data tren/layanan tidak valid." };
+    }
+    if (!data.kmeans || typeof data.kmeans !== "object") {
+      return { ok: false, error: "Data K-Means tidak valid." };
+    }
+    if (
+      indexOf(["ok", "data_belum_cukup", "tidak_tersedia"], data.kmeans.status) ===
+      -1
+    ) {
+      return { ok: false, error: "Status K-Means tidak valid." };
+    }
+    if (!Array.isArray(data.kmeans.elbow) || !Array.isArray(data.kmeans.klaster)) {
+      return { ok: false, error: "Struktur K-Means tidak lengkap." };
+    }
+    if (data.sumber === "aktual" && data.titikSintetis) {
+      return {
+        ok: false,
+        error: "Data aktual tidak boleh memuat titik responden sintetis.",
+      };
+    }
+    var terlarang = cariKunciTerlarang(data, 0);
+    if (terlarang) {
+      return {
+        ok: false,
+        error: "Data memuat field per responden: " + terlarang + ".",
+      };
+    }
+    return { ok: true };
+  }
+
+  return {
+    UNSUR: UNSUR,
+    U_CODES: U_CODES,
+    MIN_IKM: MIN_IKM,
+    MIN_KMEANS: MIN_KMEANS,
+    KMAKS_GLOBAL: KMAKS_GLOBAL,
+    SEED_BAWAAN: SEED_BAWAAN,
+    RESTART: RESTART,
+    LABEL_MUTU: LABEL_MUTU,
+    round: round,
+    mean: mean,
+    mulberry32: mulberry32,
+    parseTable: parseTable,
+    buildOptions: buildOptions,
+    validateQuery: validateQuery,
+    filterRows: filterRows,
+    prepareQuery: prepareQuery,
+    computeNRR: computeNRR,
+    computeIKMFromNRR: computeIKMFromNRR,
+    mutuFromIKM: mutuFromIKM,
+    interpretSilhouette: interpretSilhouette,
+    runKMeans: runKMeans,
+    runKMeansBest: runKMeansBest,
+    silhouetteScore: silhouetteScore,
+    runAnalysis: runAnalysis,
+    validateAggregate: validateAggregate,
+    elbowK: elbowK,
+  };
+});
+
+</script>
+<script>
+/*!
+ * synthetic/synthetic-data.js
+ * Generator data sintetis deterministik untuk demo GitHub Pages dan pengujian.
+ *
+ * Data TIDAK mewakili responden nyata. Dibangkitkan dengan PRNG ber-seed tetap
+ * sehingga hasil selalu sama. Jumlah baris valid 126 (10 bulan x 12-13 baris)
+ * ditambah 3 baris tidak valid untuk mendemonstrasikan penyaringan.
+ *
+ * Struktur kolom sama persis dengan lembar turunan:
+ *   bulan, jenis_pelayanan, jenis_kelamin, U1..U9
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.SKM_SYNTHETIC = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var SEED = 20260211;
+  var BULAN = [
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+  ];
+  var LAYANAN = [
+    "Surat Pengantar",
+    "Legalisir Dokumen",
+    "Kartu Keluarga",
+    "Akta Kelahiran",
+    "Izin Usaha Mikro",
+  ];
+  var GENDER = ["Laki-laki", "Perempuan"];
+  var HEADER = ["bulan", "jenis_pelayanan", "jenis_kelamin"].concat([
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "U6",
+    "U7",
+    "U8",
+    "U9",
+  ]);
+
+  var DASAR_LAYANAN = {
+    "Surat Pengantar": 3.1,
+    "Legalisir Dokumen": 3.5,
+    "Kartu Keluarga": 3.0,
+    "Akta Kelahiran": 2.9,
+    "Izin Usaha Mikro": 2.5,
+  };
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clampSkor(v) {
+    return Math.max(1, Math.min(4, Math.round(v)));
+  }
+
+  function profil(i) {
+    // Empat karakter penilaian yang berbeda; dipakai untuk membentuk klaster.
+    var karakter = [0.45, 0.12, -0.35, -0.72];
+    return karakter[i % karakter.length];
+  }
+
+  function barisValid(i, rng) {
+    var bulanIdx = Math.floor((i * BULAN.length) / 126);
+    var bulan = BULAN[Math.min(BULAN.length - 1, bulanIdx)];
+    var layanan = LAYANAN[(i * 3 + bulanIdx) % LAYANAN.length];
+    var gender = GENDER[(i + bulanIdx) % GENDER.length];
+    var dasar = DASAR_LAYANAN[layanan];
+    var tren = bulanIdx * 0.015;
+    var offset = profil(i) + (gender === "Perempuan" ? 0.04 : 0);
+    var kritikal = i % 4 === 3;
+
+    var skor = [];
+    for (var d = 0; d < 9; d++) {
+      var noise = (rng() - 0.5) * 0.55;
+      var nilai = dasar + tren + offset + noise;
+      if (kritikal && (d === 2 || d === 7)) nilai -= 0.55;
+      skor.push(clampSkor(nilai));
+    }
+
+    // Sebagian responden memberi nilai seragam untuk variasi klaster.
+    if (i % 19 === 0) {
+      var seragam = clampSkor(dasar + tren + offset);
+      for (var s = 0; s < skor.length; s++) skor[s] = seragam;
+    }
+
+    return [bulan, layanan, gender].concat(skor);
+  }
+
+  function generateMatrix() {
+    var rng = mulberry32(SEED);
+    var matrix = [HEADER.slice()];
+    for (var i = 0; i < 126; i++) matrix.push(barisValid(i, rng));
+
+    // Baris tidak valid: skor 0, kosong, dan teks. Harus dikeluarkan tanpa
+    // imputasi; jumlahnya dilaporkan sebagai n_excluded.
+    matrix.push(["2026-04", "Surat Pengantar", "Laki-laki", 0, 3, 3, 3, 3, 3, 3, 3, 3]);
+    matrix.push(["2026-07", "Kartu Keluarga", "Perempuan", 3, 3, 3, 3, "", 3, 3, 3, 3]);
+    matrix.push([
+      "2026-09",
+      "Akta Kelahiran",
+      "Laki-laki",
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      "teks",
+      3,
+      3,
+    ]);
+
+    return matrix;
+  }
+
+  return {
+    SEED: SEED,
+    BULAN: BULAN.slice(),
+    LAYANAN: LAYANAN.slice(),
+    GENDER: GENDER.slice(),
+    HEADER: HEADER.slice(),
+    generateMatrix: generateMatrix,
+  };
+});
+
+</script>
+<script>
+/*!
+ * dashboard.js — Dashboard Monitoring IKM Kecamatan Talun.
+ *
+ * Satu lapisan adapter sumber data:
+ *   - synthetic : demo GitHub Pages, dihitung di browser dari data sintetis.
+ *   - gasRun    : halaman HtmlService tertutup, memakai google.script.run.
+ *   - gasFetch  : fetch JSON agregat publik (hanya bila publicRelease true).
+ *
+ * Tidak ada polling/realtime. Data dimuat saat halaman dibuka atau saat
+ * tombol "Muat Ulang" ditekan.
+ */
+(function () {
+  "use strict";
+
+  var CORE = window.SKM_CORE;
+  var SYNTH = window.SKM_SYNTHETIC;
+  var CFG = Object.assign(
+    {
+      source: "auto",
+      demo: false,
+      publicRelease: false,
+      dashboardEndpoint: "",
+      surveyEndpoint: "",
+      surveyUrl: "index.html",
+    },
+    window.SKM_CONFIG || {}
+  );
+
+  var PALETTE = ["#004e92", "#1b7f4b", "#f4a300", "#c0392b", "#2f9e8f", "#7d3c98"];
+  var NAMA_BULAN = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+  ];
+
+  var state = {
+    source: "",
+    data: null,
+    query: { bulan: "", jenis_pelayanan: "", jenis_kelamin: "", k: "" },
+    charts: {},
+    loading: false,
+    syntheticCache: null,
+    retryK: false,
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmt(n, digit) {
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return Number(n).toLocaleString("id-ID", {
+      minimumFractionDigits: digit,
+      maximumFractionDigits: digit,
+    });
+  }
+
+  function fmt2(n) {
+    return fmt(n, 2);
+  }
+
+  function fmt3(n) {
+    return fmt(n, 3);
+  }
+
+  function monthLabel(key) {
+    var m = String(key || "").match(/^(\d{4})-(\d{2})$/);
+    if (!m) return key || "";
+    var idx = parseInt(m[2], 10) - 1;
+    return (NAMA_BULAN[idx] || m[2]) + " " + m[1];
+  }
+
+  function dateTimeLabel(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function setStatus(text) {
+    var el = $("statusLive");
+    if (el) el.textContent = text;
+  }
+
+  function hasGasRun() {
+    return (
+      typeof google !== "undefined" &&
+      google.script &&
+      google.script.run &&
+      typeof google.script.run.getDashboardData === "function"
+    );
+  }
+
+  function chooseSource() {
+    var p = new URLSearchParams(window.location.search);
+    if (p.get("demo") === "1" || CFG.demo === true) return "synthetic";
+    var forced = String(CFG.source || "auto");
+    if (forced === "synthetic") return "synthetic";
+    if (forced === "gasRun") return "gasRun";
+    if (forced === "gasFetch") {
+      return CFG.publicRelease && CFG.dashboardEndpoint ? "gasFetch" : "synthetic";
+    }
+    if (hasGasRun()) return "gasRun";
+    if (CFG.publicRelease && CFG.dashboardEndpoint) return "gasFetch";
+    return "synthetic";
+  }
+
+  // -------------------------------------------------------------------------
+  // Adapter sumber data
+  // -------------------------------------------------------------------------
+
+  function parseSynthetic() {
+    if (!SYNTH) throw new Error("Modul data sintetis tidak termuat.");
+    if (!state.syntheticCache) {
+      var parsed = CORE.parseTable(SYNTH.generateMatrix());
+      if (!parsed.ok) throw new Error(parsed.error);
+      state.syntheticCache = parsed;
+    }
+    return state.syntheticCache;
+  }
+
+  function buildScatter(internal) {
+    if (!internal) return null;
+    var titik = [];
+    var centroid = [];
+    var rawOfPos = [];
+    var raw;
+    var pos;
+    for (raw in internal.toSorted) {
+      if (Object.prototype.hasOwnProperty.call(internal.toSorted, raw)) {
+        rawOfPos[internal.toSorted[raw]] = parseInt(raw, 10);
+      }
+    }
+    for (var i = 0; i < internal.points.length; i++) {
+      pos = internal.toSorted[internal.assignments[i]];
+      if (!internal.exposed[pos]) continue;
+      titik.push({
+        x: internal.points[i][0],
+        y: internal.points[i][4],
+        klaster: pos + 1,
+      });
+    }
+    for (pos = 0; pos < rawOfPos.length; pos++) {
+      if (!internal.exposed[pos]) continue;
+      raw = rawOfPos[pos];
+      centroid.push({
+        x: internal.centroids[raw][0],
+        y: internal.centroids[raw][4],
+        klaster: pos + 1,
+      });
+    }
+    return {
+      sumbuX: "U1 — Persyaratan",
+      sumbuY: "U5 — Produk spesifikasi jenis pelayanan",
+      titik: titik,
+      centroid: centroid,
+    };
+  }
+
+  function loadSynthetic(query) {
+    try {
+      var parsed = parseSynthetic();
+      var options = CORE.buildOptions(parsed.rows);
+      var hasil = CORE.runAnalysis(parsed.rows, query, options, {
+        sumber: "sintetis",
+        generatedAt: new Date().toISOString(),
+        nExcluded: parsed.excluded,
+        seed: SYNTH.SEED,
+      });
+      if (!hasil.ok) return Promise.reject(new Error(hasil.error));
+      hasil.data.titikSintetis = buildScatter(hasil.internal);
+      return Promise.resolve(hasil.data);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  function loadGasRun(query) {
+    return new Promise(function (resolve, reject) {
+      if (!hasGasRun()) {
+        reject(new Error("google.script.run tidak tersedia pada halaman ini."));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || res.ok !== true) {
+            reject(new Error((res && res.error) || "Data tidak tersedia."));
+            return;
+          }
+          resolve(res);
+        })
+        .withFailureHandler(function (err) {
+          reject(new Error((err && err.message) || "Data tidak tersedia."));
+        })
+        .getDashboardData(query);
+    });
+  }
+
+  function loadGasFetch(query) {
+    if (!CFG.publicRelease || !CFG.dashboardEndpoint) {
+      return Promise.reject(new Error("Endpoint publik belum diaktifkan."));
+    }
+    var params = ["action=dashboard"];
+    if (query.bulan) params.push("bulan=" + encodeURIComponent(query.bulan));
+    if (query.jenis_pelayanan) {
+      params.push("jenis_pelayanan=" + encodeURIComponent(query.jenis_pelayanan));
+    }
+    if (query.jenis_kelamin) {
+      params.push("jenis_kelamin=" + encodeURIComponent(query.jenis_kelamin));
+    }
+    if (query.k) params.push("k=" + encodeURIComponent(query.k));
+    var base = CFG.dashboardEndpoint;
+    var url = base + (base.indexOf("?") === -1 ? "?" : "&") + params.join("&");
+
+    return fetch(url, { cache: "no-store", credentials: "omit" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || data.ok !== true) {
+          throw new Error((data && data.error) || "Data tidak tersedia.");
+        }
+        if (data.sumber !== "aktual") {
+          throw new Error("Sumber data publik tidak valid.");
+        }
+        return data;
+      });
+  }
+
+  function loadSource(query) {
+    if (state.source === "gasRun") return loadGasRun(query);
+    if (state.source === "gasFetch") return loadGasFetch(query);
+    return loadSynthetic(query);
+  }
+
+  // -------------------------------------------------------------------------
+  // Pemuatan dan status
+  // -------------------------------------------------------------------------
+
+  function setBusy(busy) {
+    var btn = $("refreshBtn");
+    if (btn) {
+      btn.disabled = busy;
+      btn.textContent = busy ? "Memuat…" : "Muat Ulang";
+    }
+    if (busy) {
+      var badge = $("sourceBadge");
+      if (badge) {
+        badge.textContent = "Memuat data…";
+        badge.className = "source-badge loading";
+      }
+      setStatus("Memuat data dashboard.");
+    }
+  }
+
+  function showError(err) {
+    var panel = $("errorPanel");
+    var detail = $("errorDetail");
+    if (panel) panel.hidden = false;
+    if (detail) detail.textContent = " " + ((err && err.message) || "Silakan coba lagi.");
+    var badge = $("sourceBadge");
+    if (badge) {
+      badge.textContent = "Data tidak tersedia";
+      badge.className = "source-badge error";
+    }
+    setStatus("Data tidak tersedia.");
+  }
+
+  function hideError() {
+    var panel = $("errorPanel");
+    if (panel) panel.hidden = true;
+    if ($("errorDetail")) $("errorDetail").textContent = "";
+  }
+
+  function load() {
+    if (state.loading) return;
+    state.loading = true;
+    setBusy(true);
+    hideError();
+
+    loadSource(state.query)
+      .then(function (data) {
+        var valid = CORE.validateAggregate(data);
+        if (!valid.ok) throw new Error(valid.error);
+
+        state.retryK = false;
+        state.data = data;
+        render(data);
+        setStatus(
+          "Data " +
+            (data.sumber === "sintetis" ? "sintetis" : "aktual") +
+            " diperbarui " +
+            dateTimeLabel(data.generatedAt) +
+            "."
+        );
+      })
+      .catch(function (err) {
+        var pesan = (err && err.message) || "";
+        // Bila k manual menjadi tidak sah setelah filter berubah, kembali ke
+        // mode otomatis satu kali lalu muat ulang.
+        if (
+          state.query.k &&
+          !state.retryK &&
+          /parameter k|rentang|k di luar|k tidak tersedia|minimal 2/i.test(pesan)
+        ) {
+          state.retryK = true;
+          state.query.k = "";
+          window.setTimeout(load, 0);
+          return;
+        }
+        showError(err);
+      })
+      .then(function () {
+        state.loading = false;
+        setBusy(false);
+      });
+  }
+
+  // -------------------------------------------------------------------------
+  // Filter dan banner
+  // -------------------------------------------------------------------------
+
+  function fillSelect(el, values, semuaLabel, labelFn) {
+    var html = '<option value="">' + esc(semuaLabel) + "</option>";
+    values.forEach(function (v) {
+      html +=
+        '<option value="' +
+        esc(v) +
+        '">' +
+        esc(labelFn ? labelFn(v) : v) +
+        "</option>";
+    });
+    el.innerHTML = html;
+  }
+
+  function renderFilters(data) {
+    var bulan = data.options.bulan || [];
+    var layanan = data.options.jenis_pelayanan || [];
+    var gender = data.options.jenis_kelamin || [];
+
+    fillSelect($("filterMonth"), bulan, "Semua bulan", monthLabel);
+    fillSelect($("filterService"), layanan, "Semua layanan", null);
+    fillSelect($("filterGender"), gender, "Semua", null);
+
+    function pasang(id, nilai, daftar) {
+      var el = $(id);
+      if (daftar.indexOf(nilai) === -1) {
+        el.value = "";
+        return "";
+      }
+      el.value = nilai;
+      return nilai;
+    }
+
+    state.query.bulan = pasang("filterMonth", state.query.bulan, bulan);
+    state.query.jenis_pelayanan = pasang(
+      "filterService",
+      state.query.jenis_pelayanan,
+      layanan
+    );
+    state.query.jenis_kelamin = pasang("filterGender", state.query.jenis_kelamin, gender);
+
+    var ks = data.kmeans.elbow.map(function (e) {
+      return e.k;
+    });
+    var kEl = $("filterK");
+    var kHtml = '<option value="">Otomatis (Elbow + Silhouette)</option>';
+    ks.forEach(function (k) {
+      kHtml += '<option value="' + k + '">k = ' + k + "</option>";
+    });
+    kEl.innerHTML = kHtml;
+    kEl.disabled = ks.length === 0;
+    if (state.query.k && ks.indexOf(parseInt(state.query.k, 10)) === -1) {
+      state.query.k = "";
+    }
+    kEl.value = state.query.k;
+  }
+
+  function renderBanner(data) {
+    var banner = $("sourceBanner");
+    var badge = $("sourceBadge");
+    if (!banner || !badge) return;
+    var waktu = dateTimeLabel(data.generatedAt);
+    if (data.sumber === "sintetis") {
+      banner.className = "source-banner demo";
+      banner.textContent =
+        "DATA SINTETIS (DEMO) — bukan data responden aktual. Diagram sebar titik hanya untuk demonstrasi. Diperbarui " +
+        waktu +
+        ".";
+      badge.textContent = "DATA SINTETIS (DEMO)";
+      badge.className = "source-badge demo";
+    } else if (CFG.publicRelease) {
+      banner.className = "source-banner public";
+      banner.textContent =
+        "Data aktual (agregat). Diperbarui " +
+        waktu +
+        ". Data dimuat saat halaman dibuka atau Muat Ulang ditekan.";
+      badge.textContent = "Data aktual";
+      badge.className = "source-badge actual";
+    } else {
+      banner.className = "source-banner limited";
+      banner.textContent =
+        "Akses terbatas — data aktual. Halaman ini mengikuti pengaturan akses deploy Google Apps Script. Diperbarui " +
+        waktu +
+        ".";
+      badge.textContent = "Akses terbatas — data aktual";
+      badge.className = "source-badge actual";
+    }
+  }
+
+  function renderFilterStatus(data) {
+    var bagian = [];
+    if (data.filter.bulan) bagian.push("Bulan " + monthLabel(data.filter.bulan));
+    if (data.filter.jenis_pelayanan) {
+      bagian.push("Layanan " + data.filter.jenis_pelayanan);
+    }
+    if (data.filter.jenis_kelamin) {
+      bagian.push("Jenis kelamin " + data.filter.jenis_kelamin);
+    }
+    var el = $("filterStatus");
+    el.textContent =
+      (bagian.length ? bagian.join(" · ") : "Menampilkan seluruh data") +
+      ". " +
+      data.n_valid +
+      " responden valid pada filter ini.";
+  }
+
+  // -------------------------------------------------------------------------
+  // KPI dan pesan
+  // -------------------------------------------------------------------------
+
+  function renderKpis(data) {
+    $("kpiValid").textContent = data.n_valid;
+    $("kpiExcluded").textContent = data.n_excluded;
+
+    var ikmEl = $("kpiIkm");
+    var mutuEl = $("kpiIkmMutu");
+    var kinerjaEl = $("kpiIkmKinerja");
+    if (data.ikm) {
+      ikmEl.textContent = fmt2(data.ikm.value);
+      mutuEl.textContent = "Mutu " + data.ikm.mutu;
+      mutuEl.className = "kpi-cat tone-" + data.ikm.mutu.toLowerCase();
+      kinerjaEl.textContent = " · " + data.ikm.kinerja;
+    } else {
+      ikmEl.textContent = "—";
+      mutuEl.textContent = "Data tidak cukup";
+      mutuEl.className = "kpi-cat tone-c";
+      kinerjaEl.textContent = "";
+    }
+
+    var km = data.kmeans;
+    $("kpiK").textContent = km.status === "ok" && km.k ? km.k : "—";
+    var silEl = $("kpiSilhouette");
+    if (km.status === "ok" && km.silhouette !== null) {
+      silEl.textContent =
+        "Silhouette " +
+        fmt3(km.silhouette) +
+        " (" +
+        (km.interpretasiSilhouette || "—") +
+        ")";
+    } else if (km.status === "data_belum_cukup") {
+      silEl.textContent = "Belum cukup untuk pengelompokan";
+    } else if (km.status === "tidak_tersedia") {
+      silEl.textContent = "Tidak tersedia";
+    } else {
+      silEl.textContent = "—";
+    }
+
+    var atensi = (km.klaster || []).filter(function (k) {
+      return k.perluPerhatian;
+    });
+    var atensiEl = $("kpiAttention");
+    var atensiSub = $("kpiAttentionSub");
+    if (atensi.length) {
+      atensiEl.textContent = atensi
+        .map(function (k) {
+          return k.id + " (" + k.ukuran + ")";
+        })
+        .join(", ");
+      atensiEl.className = "kpi-value text";
+      atensiSub.textContent = "rata-rata gabungan di bawah NRR keseluruhan";
+    } else if (km.status === "ok") {
+      atensiEl.textContent = "Tidak ada";
+      atensiEl.className = "kpi-value";
+      atensiSub.textContent = "tidak ada klaster berukuran \u2265 5 di bawah rata-rata";
+    } else {
+      atensiEl.textContent = "—";
+      atensiEl.className = "kpi-value";
+      atensiSub.textContent = "belum ada hasil klaster";
+    }
+  }
+
+  function renderMessages(data) {
+    var ul = $("dataMessages");
+    ul.innerHTML = "";
+    (data.pesan || []).forEach(function (pesan) {
+      var li = document.createElement("li");
+      if (/substansial|perlu dievaluasi|tidak cukup|dikeluarkan/i.test(pesan)) {
+        li.className = "warn";
+      }
+      li.textContent = pesan;
+      ul.appendChild(li);
+    });
+    if (!ul.children.length) ul.hidden = true;
+    else ul.hidden = false;
+  }
+
+  function render(data) {
+    renderBanner(data);
+    renderFilters(data);
+    renderFilterStatus(data);
+    renderKpis(data);
+    renderMessages(data);
+    renderCharts(data);
+    renderClusters(data);
+    renderScatter(data);
+    renderDetail(data);
+  }
+
+  // -------------------------------------------------------------------------
+  // Grafik
+  // -------------------------------------------------------------------------
+
+  function showCanvas(id) {
+    var canvas = $(id);
+    if (!canvas) return;
+    canvas.hidden = false;
+    var kosong = canvas.parentNode.querySelector(".chart-empty");
+    if (kosong) kosong.remove();
+  }
+
+  function destroyChart(id) {
+    if (state.charts[id]) {
+      state.charts[id].destroy();
+      delete state.charts[id];
+    }
+  }
+
+  function emptyChart(id, teks) {
+    var canvas = $(id);
+    if (!canvas) return;
+    destroyChart(id);
+    canvas.hidden = true;
+    var host = canvas.parentNode;
+    var kosong = host.querySelector(".chart-empty");
+    if (!kosong) {
+      kosong = document.createElement("p");
+      kosong.className = "chart-empty";
+      host.appendChild(kosong);
+    }
+    kosong.textContent = teks;
+  }
+
+  function makeChart(id, config) {
+    var canvas = $(id);
+    if (!canvas) return;
+    if (typeof Chart === "undefined") {
+      emptyChart(id, "Pustaka grafik tidak dapat dimuat. Nilai tetap tersedia pada tabel di bawah.");
+      return;
+    }
+    showCanvas(id);
+    destroyChart(id);
+    state.charts[id] = new Chart(canvas.getContext("2d"), config);
+  }
+
+  function sumbuY(min, max, judul) {
+    return {
+      min: min,
+      max: max,
+      title: { display: !!judul, text: judul || "" },
+      ticks: { precision: 0 },
+      grid: { color: "rgba(82, 96, 109, 0.12)" },
+    };
+  }
+
+  function renderCharts(data) {
+    // NRR per unsur
+    if (!data.nrr) {
+      emptyChart(
+        "nrrChart",
+        "NRR belum tersedia pada filter ini (kurang dari 5 responden)."
+      );
+    } else {
+      var labels = CORE.UNSUR.map(function (u) {
+        return u.kode + " — " + u.nama;
+      });
+      makeChart("nrrChart", {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "NRR",
+              data: data.nrr,
+              backgroundColor: data.nrr.map(function (v) {
+                if (v < 2.5) return "#c0392b";
+                if (v < 3) return "#f4a300";
+                return "#1b7f4b";
+              }),
+              borderRadius: 6,
+              maxBarThickness: 42,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return "NRR " + fmt2(ctx.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            y: sumbuY(1, 4, "Skala 1–4"),
+            x: {
+              ticks: { autoSkip: false, maxRotation: 55, minRotation: 0 },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    // Tren bulanan
+    var bulanLabels = data.trenBulanan.map(function (t) {
+      return monthLabel(t.bulan);
+    });
+    var trenNilai = data.trenBulanan.map(function (t) {
+      return t.ikm;
+    });
+    makeChart("trendChart", {
+      type: "line",
+      data: {
+        labels: bulanLabels,
+        datasets: [
+          {
+            label: "IKM",
+            data: trenNilai,
+            borderColor: "#004e92",
+            backgroundColor: "rgba(0, 78, 146, 0.12)",
+            fill: true,
+            spanGaps: false,
+            tension: 0.25,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return ctx.raw == null ? "Data tidak cukup" : "IKM " + fmt2(ctx.raw);
+              },
+            },
+          },
+        },
+        scales: {
+          y: sumbuY(25, 100, "IKM"),
+          x: { grid: { display: false } },
+        },
+      },
+    });
+
+    // IKM per layanan
+    var tampil = data.perLayanan.filter(function (x) {
+      return !x.suppressed && x.ikm !== null;
+    });
+    if (!tampil.length) {
+      emptyChart(
+        "serviceChart",
+        "Belum ada jenis layanan dengan minimal 5 responden pada filter ini."
+      );
+    } else {
+      makeChart("serviceChart", {
+        type: "bar",
+        data: {
+          labels: tampil.map(function (x) {
+            return x.layanan;
+          }),
+          datasets: [
+            {
+              label: "IKM",
+              data: tampil.map(function (x) {
+                return x.ikm;
+              }),
+              backgroundColor: "#004e92",
+              borderRadius: 6,
+              maxBarThickness: 46,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return "IKM " + fmt2(ctx.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            y: sumbuY(0, 100, "IKM"),
+            x: {
+              ticks: { maxRotation: 35 },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    renderClusterChart(data);
+  }
+
+  function renderClusterChart(data) {
+    var klaster = (data.kmeans.klaster || []).filter(function (k) {
+      return k.centroid;
+    });
+    if (!klaster.length) {
+      emptyChart(
+        "clusterChart",
+        data.kmeans.status === "ok"
+          ? "Tidak ada klaster berukuran minimal 5 responden untuk ditampilkan."
+          : "Pengelompokan K-Means belum tersedia pada filter ini."
+      );
+      return;
+    }
+    var datasets = klaster.map(function (k, i) {
+      var warna = PALETTE[i % PALETTE.length];
+      return {
+        label: k.id + " — " + k.label,
+        data: k.centroid,
+        backgroundColor: warna + "cc",
+        borderColor: warna,
+        borderWidth: 1,
+        borderRadius: 4,
+      };
+    });
+    makeChart("clusterChart", {
+      type: "bar",
+      data: { labels: CORE.UNSUR.map(function (u) { return u.kode; }), datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                var i = items[0].dataIndex;
+                return CORE.UNSUR[i].kode + " — " + CORE.UNSUR[i].nama;
+              },
+              label: function (ctx) {
+                return ctx.dataset.label + ": " + fmt2(ctx.raw);
+              },
+            },
+          },
+        },
+        scales: {
+          y: sumbuY(1, 4, "Rata-rata skor (1–4)"),
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Tabel klaster
+  // -------------------------------------------------------------------------
+
+  function renderClusters(data) {
+    var body = $("clusterTableBody");
+    var centroidBody = $("centroidTableBody");
+    var alert = $("clusterAlert");
+    var km = data.kmeans;
+
+    if (km.status !== "ok" || !km.klaster.length) {
+      var teks =
+        km.status === "data_belum_cukup"
+          ? "Jumlah data belum mencukupi untuk pengelompokan K-Means (minimal 10 responden)."
+          : "Hasil pengelompokan tidak tersedia pada filter ini.";
+      body.innerHTML = '<tr><td colspan="6" class="muted">' + esc(teks) + "</td></tr>";
+      centroidBody.innerHTML =
+        '<tr><td colspan="10" class="muted">' + esc(teks) + "</td></tr>";
+      alert.hidden = true;
+      return;
+    }
+
+    body.innerHTML = km.klaster
+      .map(function (k) {
+        var prioritas = k.unsurPrioritas
+          ? esc(k.unsurPrioritas.kode) +
+            " — " +
+            esc(k.unsurPrioritas.unsur) +
+            " (selisih " +
+            fmt2(k.unsurPrioritas.selisih) +
+            ")"
+          : "—";
+        return (
+          "<tr>" +
+          "<td><strong>" +
+          esc(k.id) +
+          "</strong></td>" +
+          "<td>" +
+          esc(k.label) +
+          "</td>" +
+          '<td class="num">' +
+          (k.ukuran === "<5" ? "kurang dari 5" : k.ukuran) +
+          "</td>" +
+          '<td class="num">' +
+          (k.rataGabungan === null ? "—" : fmt2(k.rataGabungan)) +
+          "</td>" +
+          "<td>" +
+          (k.perluPerhatian
+            ? '<span class="pill warn">Ya</span>'
+            : k.ukuran === "<5"
+              ? '<span class="pill">Tidak dirinci</span>'
+              : '<span class="pill ok">Tidak</span>') +
+          "</td>" +
+          "<td>" +
+          prioritas +
+          "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    centroidBody.innerHTML = km.klaster
+      .map(function (k) {
+        var sel;
+        if (k.centroid) {
+          sel = k.centroid
+            .map(function (v) {
+              return '<td class="num">' + fmt2(v) + "</td>";
+            })
+            .join("");
+        } else {
+          sel =
+            '<td colspan="9" class="muted">kurang dari 5 responden — rincian tidak ditampilkan</td>';
+        }
+        return (
+          "<tr><td><strong>" + esc(k.id) + "</strong></td>" + sel + "</tr>"
+        );
+      })
+      .join("");
+
+    if (km.struktur !== "ok") {
+      alert.hidden = false;
+      alert.textContent =
+        "Peringatan: Silhouette " +
+        (km.silhouette === null ? "tidak tersedia" : fmt3(km.silhouette)) +
+        " menunjukkan pemisahan klaster belum substansial. Hasil klaster tidak boleh ditafsirkan berlebihan.";
+    } else {
+      alert.hidden = true;
+      alert.textContent = "";
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Diagram sebar (khusus sintetis)
+  // -------------------------------------------------------------------------
+
+  function renderScatter(data) {
+    var panel = $("scatterPanel");
+    var legend = $("scatterLegend");
+    if (!panel) return;
+
+    if (data.sumber !== "sintetis" || !data.titikSintetis) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+
+    var titik = data.titikSintetis.titik || [];
+    var centroid = data.titikSintetis.centroid || [];
+    if (!titik.length) {
+      emptyChart(
+        "scatterChart",
+        "Tidak ada titik yang dapat ditampilkan karena semua klaster beranggota kurang dari 5 responden."
+      );
+      legend.innerHTML = "";
+      return;
+    }
+
+    var grup = {};
+    titik.forEach(function (t) {
+      if (!grup[t.klaster]) grup[t.klaster] = [];
+      grup[t.klaster].push({ x: t.x, y: t.y });
+    });
+
+    var datasets = [];
+    var nomor = Object.keys(grup)
+      .map(function (n) {
+        return parseInt(n, 10);
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+
+    nomor.forEach(function (n) {
+      var warna = PALETTE[(n - 1) % PALETTE.length];
+      datasets.push({
+        label: "Titik K" + n,
+        data: grup[n],
+        backgroundColor: warna + "99",
+        borderColor: warna,
+        borderWidth: 0,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+      });
+    });
+    centroid.forEach(function (c) {
+      var warna = PALETTE[(c.klaster - 1) % PALETTE.length];
+      datasets.push({
+        label: "Centroid K" + c.klaster,
+        data: [{ x: c.x, y: c.y }],
+        backgroundColor: warna,
+        borderColor: "#fff",
+        borderWidth: 2,
+        pointStyle: "rectRot",
+        pointRadius: 8,
+        pointHoverRadius: 10,
+        showLine: false,
+      });
+    });
+
+    makeChart("scatterChart", {
+      type: "scatter",
+      data: { datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return (
+                  ctx.dataset.label +
+                  ": (" +
+                  fmt2(ctx.parsed.x) +
+                  "; " +
+                  fmt2(ctx.parsed.y) +
+                  ")"
+                );
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            min: 0.5,
+            max: 4.5,
+            ticks: { stepSize: 1 },
+            title: { display: true, text: data.titikSintetis.sumbuX },
+          },
+          y: {
+            min: 0.5,
+            max: 4.5,
+            ticks: { stepSize: 1 },
+            title: { display: true, text: data.titikSintetis.sumbuY },
+          },
+        },
+      },
+    });
+
+    legend.innerHTML = (data.kmeans.klaster || [])
+      .map(function (k, i) {
+        return (
+          '<span class="legend-item"><span class="dot" style="background:' +
+          PALETTE[i % PALETTE.length] +
+          '"></span>' +
+          esc(k.id) +
+          " — " +
+          esc(k.label) +
+          "</span>"
+        );
+      })
+      .join("");
+  }
+
+  // -------------------------------------------------------------------------
+  // Detail evaluasi klaster
+  // -------------------------------------------------------------------------
+
+  function renderDetail(data) {
+    var km = data.kmeans;
+    var elbowBody = $("elbowTableBody");
+    var silBody = $("silhouetteTableBody");
+    var sensBody = $("sensitivityTableBody");
+
+    if (!km.elbow || !km.elbow.length) {
+      elbowBody.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada data evaluasi.</td></tr>';
+      silBody.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada data evaluasi.</td></tr>';
+      sensBody.innerHTML = '<tr><td colspan="2" class="muted">Tidak ada data evaluasi.</td></tr>';
+      emptyChart("elbowChart", "Pengelompokan belum tersedia.");
+      return;
+    }
+
+    elbowBody.innerHTML = km.elbow
+      .map(function (e) {
+        return (
+          "<tr><td class=\"num\">" + e.k +
+          "</td><td class=\"num\">" + fmt2(e.wcss) +
+          "</td><td class=\"num\">" + (e.pk === null ? "—" : fmt2(e.pk) + "%") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+
+    silBody.innerHTML = (km.silhouetteByK || [])
+      .map(function (s) {
+        return (
+          "<tr><td class=\"num\">" + s.k +
+          "</td><td class=\"num\">" + (s.silhouette === null ? "—" : fmt3(s.silhouette)) +
+          "</td><td>" + esc(s.interpretasi || "—") + "</td></tr>"
+        );
+      })
+      .join("");
+
+    var sens = km.sensitivitas || {};
+    sensBody.innerHTML = ["5", "10", "15"]
+      .map(function (t) {
+        return (
+          "<tr><td>" + t + "%</td><td class=\"num\">" +
+          (sens[t] ? "k = " + sens[t] : "—") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+
+    // Elbow chart
+    var kLabels = km.elbow.map(function (e) { return "k=" + e.k; });
+    var wcssData = km.elbow.map(function (e) { return e.wcss; });
+    // Include kmax+1 point if we can infer it from pk (pk = (wcss_k - wcss_{k+1})/wcss_k * 100)
+    // We can compute wcss_{k+1} for the last entry.
+    var last = km.elbow[km.elbow.length - 1];
+    if (last && last.pk !== null && last.wcss > 0) {
+      var wcssNext = last.wcss - (last.pk / 100) * last.wcss;
+      kLabels.push("k=" + (last.k + 1));
+      wcssData.push(CORE.round(wcssNext, 4));
+    }
+
+    makeChart("elbowChart", {
+      type: "line",
+      data: {
+        labels: kLabels,
+        datasets: [
+          {
+            label: "WCSS",
+            data: wcssData,
+            borderColor: "#004e92",
+            backgroundColor: "rgba(0,78,146,0.1)",
+            fill: false,
+            tension: 0.2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { title: { display: true, text: "WCSS" }, grid: { color: "rgba(82,96,109,0.12)" } },
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Event binding & init
+  // -------------------------------------------------------------------------
+
+  function bindEvents() {
+    $("filterMonth").addEventListener("change", function (e) {
+      state.query.bulan = e.target.value;
+      load();
+    });
+    $("filterService").addEventListener("change", function (e) {
+      state.query.jenis_pelayanan = e.target.value;
+      load();
+    });
+    $("filterGender").addEventListener("change", function (e) {
+      state.query.jenis_kelamin = e.target.value;
+      load();
+    });
+    $("filterK").addEventListener("change", function (e) {
+      state.query.k = e.target.value;
+      load();
+    });
+    $("resetFilter").addEventListener("click", function () {
+      state.query = { bulan: "", jenis_pelayanan: "", jenis_kelamin: "", k: "" };
+      load();
+    });
+    $("refreshBtn").addEventListener("click", function () {
+      load();
+    });
+  }
+
+  function init() {
+    if (!CORE) {
+      showError(new Error("Modul inti tidak termuat. Periksa berkas core/ikm_kmeans.js."));
+      return;
+    }
+    var surveyLink = $("surveyLink");
+    var footerLink = $("footerSurveyLink");
+    var sUrl = CFG.surveyUrl == null ? "index.html" : String(CFG.surveyUrl);
+    if (sUrl) {
+      if (surveyLink) surveyLink.href = sUrl;
+      if (footerLink) footerLink.href = sUrl;
+    } else {
+      if (surveyLink) surveyLink.hidden = true;
+      if (footerLink) footerLink.hidden = true;
+    }
+
+    bindEvents();
+    state.source = chooseSource();
+    load();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+
+</script>
+</body>
+</html>

@@ -1,2133 +1,1166 @@
+/*!
+ * dashboard.js — Dashboard Monitoring IKM Kecamatan Talun.
+ *
+ * Satu lapisan adapter sumber data:
+ *   - synthetic : demo GitHub Pages, dihitung di browser dari data sintetis.
+ *   - gasRun    : halaman HtmlService tertutup, memakai google.script.run.
+ *   - gasFetch  : fetch JSON agregat publik (hanya bila publicRelease true).
+ *
+ * Tidak ada polling/realtime. Data dimuat saat halaman dibuka atau saat
+ * tombol "Muat Ulang" ditekan.
+ */
 (function () {
   "use strict";
 
-  // URL Web App Apps Script untuk data dashboard (lihat apps-script/dashboard-api.gs).
-  // Samakan dengan URL Web App pada script.js agar dashboard membaca spreadsheet
-  // yang sama. ENDPOINT wajib diisi karena dashboard tidak memakai data contoh.
-  var ENDPOINT =
-    "https://script.google.com/macros/s/AKfycbym1dBJooKvTFjRCfPe83OU4W8ek4ZbevBIb6AAjyfVWmfvHmD0h2mCw-xX91lDwPLUeg/exec";
-  // Interval pembaruan otomatis (milidetik).
-  var REALTIME_INTERVAL = 15000;
-  var REALTIME_KEY = "skm_talun_realtime_v1";
-  var KMEANS_SEED = 20261030;
-  var PALETTE = ["#1b7f4b", "#2f9e8f", "#f4a300", "#e07b00", "#c0392b"];
-  var MONTHS = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
+  var CORE = window.SKM_CORE;
+  var SYNTH = window.SKM_SYNTHETIC;
+  var CFG = Object.assign(
+    {
+      source: "auto",
+      demo: false,
+      publicRelease: false,
+      dashboardEndpoint: "",
+      surveyEndpoint: "",
+      surveyUrl: "index.html",
+    },
+    window.SKM_CONFIG || {}
+  );
+
+  var PALETTE = ["#004e92", "#1b7f4b", "#f4a300", "#c0392b", "#2f9e8f", "#7d3c98"];
+  var NAMA_BULAN = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
     "Mei",
-    "Jun",
-    "Jul",
-    "Agu",
-    "Sep",
-    "Okt",
-    "Nov",
-    "Des",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
   ];
-  var CLUSTER_NAMES = {
-    2: ["Puas Tinggi", "Puas Rendah"],
-    3: ["Puas Tinggi", "Puas Sedang", "Puas Rendah"],
-    4: ["Sangat Puas", "Puas", "Cukup", "Kurang"],
-    5: ["Sangat Puas", "Puas", "Cukup", "Kurang", "Sangat Kurang"],
-  };
-
-  // Sembilan unsur SKM beserta pilihan jawaban pada formulir survei.
-  var DIMS = [
-    {
-      key: "q1",
-      label: "Persyaratan",
-      group: "core",
-      options: [
-        { value: "Tidak sesuai", aliases: ["Tidak sesuai", "Kurang sesuai"] },
-        { value: "Sesuai", aliases: ["Sesuai", "Cukup sesuai"] },
-        { value: "Sangat sesuai", aliases: ["Sangat sesuai"] },
-      ],
-    },
-    {
-      key: "q2",
-      label: "Prosedur",
-      group: "core",
-      options: [
-        { value: "Tidak mudah", aliases: ["Tidak mudah"] },
-        { value: "Kurang mudah", aliases: ["Kurang mudah"] },
-        { value: "Mudah", aliases: ["Mudah"] },
-        { value: "Sangat mudah", aliases: ["Sangat mudah"] },
-      ],
-    },
-    {
-      key: "q3",
-      label: "Waktu Pelayanan",
-      group: "core",
-      options: [
-        { value: "Tidak cepat", aliases: ["Tidak cepat"] },
-        { value: "Kurang cepat", aliases: ["Kurang cepat"] },
-        { value: "Cepat", aliases: ["Cepat"] },
-        { value: "Sangat cepat", aliases: ["Sangat cepat", "Selalu tepat"] },
-      ],
-    },
-    {
-      key: "q4",
-      label: "Biaya/Tarif",
-      group: "core",
-      options: [
-        { value: "Sangat mahal", aliases: ["Sangat mahal"] },
-        { value: "Cukup mahal", aliases: ["Cukup mahal"] },
-        { value: "Murah", aliases: ["Murah"] },
-        { value: "Gratis", aliases: ["Gratis"] },
-      ],
-    },
-    {
-      key: "q5",
-      label: "Produk Layanan",
-      group: "mutu",
-      options: [
-        {
-          value: "Tidak sesuai",
-          aliases: ["Tidak sesuai", "Kurang ramah/kurang sopan"],
-        },
-        {
-          value: "Kurang sesuai",
-          aliases: [
-            "Kurang sesuai",
-            "Cuku Ramah/cukup sopan",
-            "Cukup ramah/cukup sopan",
-          ],
-        },
-        { value: "Sesuai", aliases: ["Sesuai", "Ramah/sopan"] },
-        {
-          value: "Sangat sesuai",
-          aliases: [
-            "Sangat sesuai",
-            "Sangat Ramah/sangat sopan",
-            "Sangat ramah/sangat sopan",
-          ],
-        },
-      ],
-    },
-    {
-      key: "q6",
-      label: "Kompetensi Petugas",
-      group: "mutu",
-      options: [
-        { value: "Tidak mampu", aliases: ["Tidak mampu"] },
-        { value: "Kurang mampu", aliases: ["Kurang mampu"] },
-        { value: "Mampu", aliases: ["Mampu"] },
-        { value: "Sangat mampu", aliases: ["Sangat mampu"] },
-      ],
-    },
-    {
-      key: "q7",
-      label: "Perilaku Petugas",
-      group: "mutu",
-      options: [
-        {
-          value: "Tidak sopan dan ramah",
-          aliases: ["Tidak sopan dan ramah"],
-        },
-        {
-          value: "Kurang sopan dan ramah",
-          aliases: ["Kurang sopan dan ramah"],
-        },
-        { value: "Sopan dan ramah", aliases: ["Sopan dan ramah"] },
-        {
-          value: "Sangat sopan dan ramah",
-          aliases: ["Sangat sopan dan ramah"],
-        },
-      ],
-    },
-    {
-      key: "q8",
-      label: "Sarana & Prasarana",
-      group: "mutu",
-      options: [
-        { value: "Buruk", aliases: ["Buruk"] },
-        { value: "Cukup", aliases: ["Cukup"] },
-        { value: "Baik", aliases: ["Baik"] },
-        { value: "Sangat baik", aliases: ["Sangat baik"] },
-      ],
-    },
-    {
-      key: "q9",
-      label: "Penanganan Pengaduan",
-      group: "mutu",
-      options: [
-        { value: "Tidak ada", aliases: ["Tidak ada", "Tidak ada penanganan"] },
-        {
-          value: "Ada tapi tidak berfungsi",
-          aliases: [
-            "Ada tapi tidak berfungsi",
-            "Kurang Tertangani",
-            "Kurang tertangani",
-          ],
-        },
-        {
-          value: "Berfungsi kurang maksimal",
-          aliases: ["Berfungsi kurang maksimal", "Tertangani"],
-        },
-        {
-          value: "Dikelola dengan baik",
-          aliases: ["Dikelola dengan baik", "Tertangani dengan baik"],
-        },
-      ],
-    },
-  ];
-
-  var els = {
-    sourceBadge: document.getElementById("sourceBadge"),
-    realtimeToggle: document.getElementById("realtimeToggle"),
-    realtimeLabel: document.getElementById("realtimeLabel"),
-    realtimeBar: document.getElementById("realtimeBar"),
-    realtimeStatus: document.getElementById("realtimeStatus"),
-    lastUpdate: document.getElementById("lastUpdate"),
-    refreshBtn: document.getElementById("refreshBtn"),
-    dataNote: document.getElementById("dataNote"),
-    filterFrom: document.getElementById("filterFrom"),
-    filterTo: document.getElementById("filterTo"),
-    filterService: document.getElementById("filterService"),
-    filterGender: document.getElementById("filterGender"),
-    resetFilter: document.getElementById("resetFilter"),
-    filterStatus: document.getElementById("filterStatus"),
-    kpiTotal: document.getElementById("kpiTotal"),
-    kpiTotalSub: document.getElementById("kpiTotalSub"),
-    kpiIndex: document.getElementById("kpiIndex"),
-    kpiIndexCat: document.getElementById("kpiIndexCat"),
-    kpiK: document.getElementById("kpiK"),
-    kpiAttention: document.getElementById("kpiAttention"),
-    kpiAttentionSub: document.getElementById("kpiAttentionSub"),
-    kRange: document.getElementById("kRange"),
-    kOut: document.getElementById("kOut"),
-    scatter: document.getElementById("scatter"),
-    clusterLegend: document.getElementById("clusterLegend"),
-    clusterBars: document.getElementById("clusterBars"),
-    histogram: document.getElementById("histogram"),
-    unsurBars: document.getElementById("unsurBars"),
-    serviceBars: document.getElementById("serviceBars"),
-    trendChart: document.getElementById("trendChart"),
-    recommendations: document.getElementById("recommendations"),
-    clusterTableBody: document.getElementById("clusterTableBody"),
-    dataTableBody: document.getElementById("dataTableBody"),
-    dataSummary: document.getElementById("dataSummary"),
-  };
 
   var state = {
-    all: [],
-    filtered: [],
-    k: 3,
-    clusters: null,
-    source: "idle",
-    realtime: readRealtimePref(),
+    source: "",
+    data: null,
+    query: { bulan: "", jenis_pelayanan: "", jenis_kelamin: "", k: "" },
+    charts: {},
     loading: false,
-    failures: 0,
-    lastUpdated: null,
-    newCount: 0,
-    signature: "",
-    dateMax: "",
-    lastError: null,
+    syntheticCache: null,
+    retryK: false,
   };
 
-  var refreshTimer = null;
-  var tickTimer = null;
-  var nextRefreshAt = 0;
-
-  /* ----------------------------- Utilities ----------------------------- */
-
-  function mean(arr) {
-    return arr.length
-      ? arr.reduce(function (a, b) {
-          return a + b;
-        }, 0) / arr.length
-      : 0;
+  function $(id) {
+    return document.getElementById(id);
   }
 
-  function stdev(arr) {
-    if (arr.length < 2) return 0;
-    var m = mean(arr);
-    return Math.sqrt(
-      mean(
-        arr.map(function (v) {
-          return (v - m) * (v - m);
-        })
-      )
-    );
-  }
-
-  function clamp(v, min, max) {
-    return Math.min(max, Math.max(min, v));
-  }
-
-  function num(v, d) {
-    d = d == null ? 1 : d;
-    return Number(v).toLocaleString("id-ID", {
-      minimumFractionDigits: d,
-      maximumFractionDigits: d,
-    });
-  }
-
-  function esc(s) {
-    return String(s == null ? "" : s)
+  function esc(v) {
+    return String(v == null ? "" : v)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
 
-  function normalizeText(s) {
-    return String(s)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-  }
-
-  function pad2(n) {
-    return (n < 10 ? "0" : "") + n;
-  }
-
-  function unique(arr) {
-    var seen = {};
-    var out = [];
-    arr.forEach(function (v) {
-      if (!seen[v]) {
-        seen[v] = 1;
-        out.push(v);
-      }
+  function fmt(n, digit) {
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return Number(n).toLocaleString("id-ID", {
+      minimumFractionDigits: digit,
+      maximumFractionDigits: digit,
     });
-    return out;
   }
 
-  function readRealtimePref() {
-    try {
-      return localStorage.getItem(REALTIME_KEY) !== "0";
-    } catch (e) {
-      return true;
-    }
+  function fmt2(n) {
+    return fmt(n, 2);
   }
 
-  function saveRealtimePref(value) {
-    try {
-      localStorage.setItem(REALTIME_KEY, value ? "1" : "0");
-    } catch (e) {}
-  }
-
-  function clockTime(date) {
-    if (!date) return "-";
-    return pad2(date.getHours()) + "." + pad2(date.getMinutes()) + "." + pad2(date.getSeconds());
-  }
-
-  function category(v) {
-    if (v >= 81.26) return { code: "A", label: "Sangat Baik", tone: "best" };
-    if (v >= 62.51) return { code: "B", label: "Baik", tone: "good" };
-    if (v >= 43.76) return { code: "C", label: "Cukup", tone: "fair" };
-    return { code: "D", label: "Kurang", tone: "poor" };
-  }
-
-  function binColor(mid) {
-    if (mid >= 81.25) return "#1b7f4b";
-    if (mid >= 62.5) return "#2f9e8f";
-    if (mid >= 43.75) return "#f4a300";
-    return "#c0392b";
-  }
-
-  function toDateKey(value) {
-    if (value === null || value === undefined || value === "") return "";
-    var s = String(value).trim();
-    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return m[1] + "-" + m[2] + "-" + m[3];
-    var m2 = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
-    if (m2) {
-      return m2[3] + "-" + pad2(Number(m2[2])) + "-" + pad2(Number(m2[1]));
-    }
-    var d = new Date(s);
-    if (!isNaN(d.getTime())) {
-      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-    }
-    return "";
-  }
-
-  function prettyDate(key) {
-    if (!key) return "-";
-    var p = key.split("-");
-    if (p.length !== 3) return key;
-    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1] + " " + p[0];
+  function fmt3(n) {
+    return fmt(n, 3);
   }
 
   function monthLabel(key) {
-    var p = key.split("-");
-    return MONTHS[Number(p[1]) - 1] + " " + p[0];
+    var m = String(key || "").match(/^(\d{4})-(\d{2})$/);
+    if (!m) return key || "";
+    var idx = parseInt(m[2], 10) - 1;
+    return (NAMA_BULAN[idx] || m[2]) + " " + m[1];
   }
 
-  function dateLabel(key) {
-    var p = key.split("-");
-    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
-  }
-
-  /* --------------------------- Data parsing ---------------------------- */
-
-  function parseAnswer(dimIndex, raw) {
-    if (raw === null || raw === undefined || raw === "") return null;
-    var dim = DIMS[dimIndex];
-    var n = dim.options.length;
-
-    if (typeof raw === "number") {
-      if (raw >= 0 && raw <= n - 1) return Math.round(raw);
-      if (raw >= 1 && raw <= 4) return Math.round(((raw - 1) * (n - 1)) / 3);
-      return null;
-    }
-
-    var s = String(raw).trim();
-    var numeric = s.replace(",", ".");
-    if (/^[0-9]+([.,][0-9]+)?$/.test(s)) {
-      var v = Number(numeric);
-      if (v >= 0 && v <= n - 1 && Math.floor(v) === v) return v;
-      if (v >= 1 && v <= 4) return Math.round(((v - 1) * (n - 1)) / 3);
-    }
-
-    var norm = normalizeText(s);
-    if (!norm) return null;
-
-    for (var i = 0; i < n; i++) {
-      var aliases = dim.options[i].aliases || [dim.options[i].value];
-      for (var j = 0; j < aliases.length; j++) {
-        if (normalizeText(aliases[j]) === norm) return i;
-      }
-    }
-    return null;
-  }
-
-  function pickField(obj, names) {
-    var keys = Object.keys(obj);
-    for (var i = 0; i < names.length; i++) {
-      var target = normalizeText(names[i]);
-      for (var j = 0; j < keys.length; j++) {
-        if (normalizeText(keys[j]) === target) return obj[keys[j]];
-      }
-    }
-    return "";
-  }
-
-  function getAnswerRaw(obj, n) {
-    var keys = Object.keys(obj);
-    var targets = [
-      "q" + n,
-      "p" + n,
-      "pertanyaan" + n,
-      "soal" + n,
-      "unsur" + n,
-      "q" + ("0" + n).slice(-2),
-    ];
-    for (var i = 0; i < keys.length; i++) {
-      if (targets.indexOf(normalizeText(keys[i])) !== -1) return obj[keys[i]];
-    }
-    return null;
-  }
-
-  function buildRespondent(obj) {
-    if (!obj || typeof obj !== "object") return null;
-    var scores = [];
-    for (var i = 0; i < DIMS.length; i++) {
-      var idx = parseAnswer(i, getAnswerRaw(obj, i + 1));
-      if (idx === null) return null;
-      var n = DIMS[i].options.length;
-      scores.push(1 + (idx / (n - 1)) * 3);
-    }
-    var index = (mean(scores) / 4) * 100;
-    var core = (mean(scores.slice(0, 4)) / 4) * 100;
-    var mutu = (mean(scores.slice(4, 9)) / 4) * 100;
-    var tanggal = String(
-      pickField(obj, ["tanggal", "timestamp", "waktu", "date"]) || ""
-    );
-    return {
-      tanggal: tanggal,
-      dateKey: toDateKey(tanggal),
-      gender: String(
-        pickField(obj, ["jenis_kelamin", "jenis kelamin", "gender", "jk"]) || ""
-      ),
-      usia: String(pickField(obj, ["usia", "umur", "age"]) || ""),
-      pendidikan: String(pickField(obj, ["pendidikan", "education"]) || ""),
-      pekerjaan: String(
-        pickField(obj, ["pekerjaan", "job", "profesi"]) || ""
-      ),
-      layanan: String(
-        pickField(obj, ["jenis_layanan", "jenis layanan", "layanan", "service"]) || ""
-      ),
-      scores: scores,
-      index: index,
-      core: core,
-      mutu: mutu,
-      category: category(index),
-    };
-  }
-
-  /* --------------------------- Random & K-Means ------------------------ */
-
-  function mulberry32(seed) {
-    return function () {
-      seed |= 0;
-      seed = (seed + 0x6d2b79f5) | 0;
-      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  /* ------------------------------ K-Means ------------------------------ */
-
-  function dist2(a, b) {
-    var dx = a[0] - b[0];
-    var dy = a[1] - b[1];
-    return dx * dx + dy * dy;
-  }
-
-  function minDist2(p, cents) {
-    var m = Infinity;
-    for (var i = 0; i < cents.length; i++) {
-      var d = dist2(p, cents[i]);
-      if (d < m) m = d;
-    }
-    return m;
-  }
-
-  function kmeans(points, k, seed) {
-    var n = points.length;
-    if (k > n) k = n;
-    var rng = mulberry32(seed || 12345);
-
-    var means = [0, 0];
-    var stds = [1, 1];
-    for (var d = 0; d < 2; d++) {
-      var col = points.map(function (p) {
-        return p[d];
-      });
-      means[d] = mean(col);
-      stds[d] = stdev(col) || 1;
-    }
-    var pts = points.map(function (p) {
-      return [(p[0] - means[0]) / stds[0], (p[1] - means[1]) / stds[1]];
+  function dateTimeLabel(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
+  }
 
-    // Inisialisasi k-means++ agar hasil lebih stabil.
-    var cents = [pts[Math.floor(rng() * n)].slice()];
-    while (cents.length < k) {
-      var dists = pts.map(function (p) {
-        return minDist2(p, cents);
-      });
-      var sum = dists.reduce(function (a, b) {
-        return a + b;
-      }, 0);
-      var target = sum * rng();
-      var idx = 0;
-      for (var i = 0; i < n; i++) {
-        target -= dists[i];
-        if (target <= 0) {
-          idx = i;
-          break;
-        }
-      }
-      cents.push(pts[idx].slice());
+  function setStatus(text) {
+    var el = $("statusLive");
+    if (el) el.textContent = text;
+  }
+
+  function hasGasRun() {
+    return (
+      typeof google !== "undefined" &&
+      google.script &&
+      google.script.run &&
+      typeof google.script.run.getDashboardData === "function"
+    );
+  }
+
+  function chooseSource() {
+    var p = new URLSearchParams(window.location.search);
+    if (p.get("demo") === "1" || CFG.demo === true) return "synthetic";
+    var forced = String(CFG.source || "auto");
+    if (forced === "synthetic") return "synthetic";
+    if (forced === "gasRun") return "gasRun";
+    if (forced === "gasFetch") {
+      return CFG.publicRelease && CFG.dashboardEndpoint ? "gasFetch" : "synthetic";
     }
+    if (hasGasRun()) return "gasRun";
+    if (CFG.publicRelease && CFG.dashboardEndpoint) return "gasFetch";
+    return "synthetic";
+  }
 
-    var assign = new Array(n).fill(-1);
-    var iter = 0;
-    var changed = true;
-    while (changed && iter < 120) {
-      changed = false;
-      for (var i2 = 0; i2 < n; i2++) {
-        var best = 0;
-        var bd = Infinity;
-        for (var c = 0; c < k; c++) {
-          var dd = dist2(pts[i2], cents[c]);
-          if (dd < bd) {
-            bd = dd;
-            best = c;
+  // -------------------------------------------------------------------------
+  // Adapter sumber data
+  // -------------------------------------------------------------------------
+
+  function parseSynthetic() {
+    if (!SYNTH) throw new Error("Modul data sintetis tidak termuat.");
+    if (!state.syntheticCache) {
+      var parsed = CORE.parseTable(SYNTH.generateMatrix());
+      if (!parsed.ok) throw new Error(parsed.error);
+      state.syntheticCache = parsed;
+    }
+    return state.syntheticCache;
+  }
+
+  function buildScatter(internal) {
+    if (!internal) return null;
+    var titik = [];
+    var centroid = [];
+    var rawOfPos = [];
+    var raw;
+    var pos;
+    for (raw in internal.toSorted) {
+      if (Object.prototype.hasOwnProperty.call(internal.toSorted, raw)) {
+        rawOfPos[internal.toSorted[raw]] = parseInt(raw, 10);
+      }
+    }
+    for (var i = 0; i < internal.points.length; i++) {
+      pos = internal.toSorted[internal.assignments[i]];
+      if (!internal.exposed[pos]) continue;
+      titik.push({
+        x: internal.points[i][0],
+        y: internal.points[i][4],
+        klaster: pos + 1,
+      });
+    }
+    for (pos = 0; pos < rawOfPos.length; pos++) {
+      if (!internal.exposed[pos]) continue;
+      raw = rawOfPos[pos];
+      centroid.push({
+        x: internal.centroids[raw][0],
+        y: internal.centroids[raw][4],
+        klaster: pos + 1,
+      });
+    }
+    return {
+      sumbuX: "U1 — Persyaratan",
+      sumbuY: "U5 — Produk spesifikasi jenis pelayanan",
+      titik: titik,
+      centroid: centroid,
+    };
+  }
+
+  function loadSynthetic(query) {
+    try {
+      var parsed = parseSynthetic();
+      var options = CORE.buildOptions(parsed.rows);
+      var hasil = CORE.runAnalysis(parsed.rows, query, options, {
+        sumber: "sintetis",
+        generatedAt: new Date().toISOString(),
+        nExcluded: parsed.excluded,
+        seed: SYNTH.SEED,
+      });
+      if (!hasil.ok) return Promise.reject(new Error(hasil.error));
+      hasil.data.titikSintetis = buildScatter(hasil.internal);
+      return Promise.resolve(hasil.data);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  function loadGasRun(query) {
+    return new Promise(function (resolve, reject) {
+      if (!hasGasRun()) {
+        reject(new Error("google.script.run tidak tersedia pada halaman ini."));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || res.ok !== true) {
+            reject(new Error((res && res.error) || "Data tidak tersedia."));
+            return;
           }
-        }
-        if (assign[i2] !== best) {
-          assign[i2] = best;
-          changed = true;
-        }
-      }
-
-      var sums = [];
-      var counts = [];
-      for (var c2 = 0; c2 < k; c2++) {
-        sums.push([0, 0]);
-        counts.push(0);
-      }
-      for (var i3 = 0; i3 < n; i3++) {
-        var a = assign[i3];
-        sums[a][0] += pts[i3][0];
-        sums[a][1] += pts[i3][1];
-        counts[a]++;
-      }
-      for (var c3 = 0; c3 < k; c3++) {
-        if (counts[c3] > 0) {
-          cents[c3][0] = sums[c3][0] / counts[c3];
-          cents[c3][1] = sums[c3][1] / counts[c3];
-        }
-      }
-      iter++;
-    }
-
-    var centsRaw = cents.map(function (c) {
-      return [c[0] * stds[0] + means[0], c[1] * stds[1] + means[1]];
-    });
-    return { assignments: assign, centroids: centsRaw, iterations: iter, k: k };
-  }
-
-  function organizeClusters(respondents, raw, k) {
-    var stats = [];
-    for (var c = 0; c < k; c++) {
-      stats.push({ sum: 0, count: 0, scores: new Array(DIMS.length).fill(0) });
-    }
-    raw.assignments.forEach(function (cluster, i) {
-      var s = stats[cluster];
-      s.sum += respondents[i].index;
-      s.count++;
-      respondents[i].scores.forEach(function (v, d) {
-        s.scores[d] += v;
-      });
-    });
-
-    var order = stats
-      .map(function (s, i) {
-        return { raw: i, avg: s.count ? s.sum / s.count : 0 };
-      })
-      .sort(function (a, b) {
-        return b.avg - a.avg;
-      });
-
-    var rankOf = {};
-    order.forEach(function (o, rank) {
-      rankOf[o.raw] = rank;
-    });
-
-    var names = CLUSTER_NAMES[k] || CLUSTER_NAMES[3];
-    var groups = [];
-    order.forEach(function (o, rank) {
-      var s = stats[o.raw];
-      groups.push({
-        rank: rank,
-        name: names[rank] || "Kelompok " + (rank + 1),
-        color: PALETTE[rank],
-        count: s.count,
-        avgIndex: s.count ? s.sum / s.count : 0,
-        avgScores: s.scores.map(function (v) {
-          return s.count ? v / s.count : 0;
-        }),
-      });
-    });
-
-    raw.assignments.forEach(function (cluster, i) {
-      respondents[i].cluster = rankOf[cluster];
-    });
-
-    var centroids = new Array(k);
-    order.forEach(function (o, rank) {
-      centroids[rank] = raw.centroids[o.raw];
-    });
-
-    return {
-      assignments: raw.assignments.map(function (c) {
-        return rankOf[c];
-      }),
-      centroids: centroids,
-      groups: groups,
-      k: k,
-      iterations: raw.iterations,
-    };
-  }
-
-  /* ----------------------------- Filtering ----------------------------- */
-
-  function populateFilters(previousMax) {
-    var prevFrom = els.filterFrom.value;
-    var prevTo = els.filterTo.value;
-    var prevService = els.filterService.value;
-    var prevGender = els.filterGender.value;
-
-    var dates = state.all
-      .map(function (r) {
-        return r.dateKey;
-      })
-      .filter(Boolean)
-      .sort();
-    var min = dates[0] || "";
-    var max = dates[dates.length - 1] || "";
-
-    els.filterFrom.min = min;
-    els.filterFrom.max = max;
-    els.filterTo.min = min;
-    els.filterTo.max = max;
-
-    // Pertahankan filter yang sedang dipakai saat data diperbarui otomatis.
-    // Jika batas akhir sebelumnya mengikuti data terbaru, ikut geser ke tanggal
-    // terbaru agar responden baru langsung ikut terhitung.
-    var from = prevFrom || min;
-    if (from < min) from = min;
-    if (from > max) from = max;
-    var to = prevTo || max;
-    if (!prevTo || prevTo === previousMax) to = max;
-    if (to > max) to = max;
-    if (to < min) to = min;
-    els.filterFrom.value = from;
-    els.filterTo.value = to;
-
-    var services = unique(
-      state.all
-        .map(function (r) {
-          return r.layanan;
+          resolve(res);
         })
-        .filter(Boolean)
-    ).sort();
-
-    els.filterService.innerHTML =
-      '<option value="">Semua layanan</option>' +
-      services
-        .map(function (s) {
-          return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
+        .withFailureHandler(function (err) {
+          reject(new Error((err && err.message) || "Data tidak tersedia."));
         })
-        .join("");
-    els.filterService.value =
-      services.indexOf(prevService) === -1 ? "" : prevService;
-
-    var genders = unique(
-      state.all
-        .map(function (r) {
-          return r.gender;
-        })
-        .filter(Boolean)
-    ).sort();
-
-    els.filterGender.innerHTML =
-      '<option value="">Semua</option>' +
-      genders
-        .map(function (g) {
-          return '<option value="' + esc(g) + '">' + esc(g) + "</option>";
-        })
-        .join("");
-    els.filterGender.value =
-      genders.indexOf(prevGender) === -1 ? "" : prevGender;
-
-    state.dateMax = max;
-  }
-
-  function applyFilters() {
-    var from = els.filterFrom.value;
-    var to = els.filterTo.value;
-    var service = els.filterService.value;
-    var gender = els.filterGender.value;
-
-    state.filtered = state.all.filter(function (r) {
-      if (from && r.dateKey && r.dateKey < from) return false;
-      if (to && r.dateKey && r.dateKey > to) return false;
-      if (service && r.layanan !== service) return false;
-      if (gender && r.gender !== gender) return false;
-      return true;
+        .getDashboardData(query);
     });
-
-    updateFilterStatus();
-    renderAll();
   }
 
-  function resetFilters() {
-    var dates = state.all
-      .map(function (r) {
-        return r.dateKey;
-      })
-      .filter(Boolean)
-      .sort();
-    els.filterFrom.value = dates[0] || "";
-    els.filterTo.value = dates[dates.length - 1] || "";
-    els.filterService.value = "";
-    els.filterGender.value = "";
-    applyFilters();
-  }
-
-  function updateFilterStatus() {
-    var parts = [];
-    if (els.filterFrom.value) parts.push("dari " + prettyDate(els.filterFrom.value));
-    if (els.filterTo.value) parts.push("sampai " + prettyDate(els.filterTo.value));
-    if (els.filterService.value) parts.push("layanan: " + els.filterService.value);
-    if (els.filterGender.value) parts.push("jenis kelamin: " + els.filterGender.value);
-    els.filterStatus.textContent =
-      "Menampilkan " +
-      state.filtered.length +
-      " dari " +
-      state.all.length +
-      " responden (" +
-      (parts.length ? parts.join(", ") : "semua data") +
-      ").";
-  }
-
-  function serviceStats(respondents) {
-    var map = {};
-    respondents.forEach(function (r) {
-      var key = r.layanan || "Tidak disebutkan";
-      if (!map[key]) map[key] = { sum: 0, count: 0 };
-      map[key].sum += r.index;
-      map[key].count++;
-    });
-    return Object.keys(map)
-      .map(function (key) {
-        return {
-          name: key,
-          avg: map[key].sum / map[key].count,
-          count: map[key].count,
-        };
-      })
-      .sort(function (a, b) {
-        return b.avg - a.avg;
-      });
-  }
-
-  function trendBuckets(respondents) {
-    var withDate = respondents.filter(function (r) {
-      return r.dateKey;
-    });
-    if (!withDate.length) return [];
-
-    var dates = withDate
-      .map(function (r) {
-        return r.dateKey;
-      })
-      .sort();
-    var monthSet = {};
-    var daySet = {};
-    dates.forEach(function (d) {
-      monthSet[d.slice(0, 7)] = 1;
-      daySet[d] = 1;
-    });
-
-    var mode =
-      Object.keys(monthSet).length >= 2
-        ? "month"
-        : Object.keys(daySet).length > 15
-        ? "week"
-        : "day";
-
-    var base = mode === "week" ? new Date(dates[0] + "T00:00:00") : null;
-    var groups = {};
-
-    withDate.forEach(function (r) {
-      var key;
-      var label;
-      var order;
-      if (mode === "month") {
-        key = r.dateKey.slice(0, 7);
-        label = monthLabel(key);
-        order = Number(key.replace("-", ""));
-      } else if (mode === "day") {
-        key = r.dateKey;
-        label = dateLabel(key);
-        order = Number(r.dateKey.replace(/-/g, ""));
-      } else {
-        var d = new Date(r.dateKey + "T00:00:00");
-        var w = Math.floor((d - base) / 604800000);
-        key = "w" + w;
-        order = w;
-        var start = new Date(base.getTime() + w * 604800000);
-        label = start.getDate() + " " + MONTHS[start.getMonth()];
-      }
-      if (!groups[key]) groups[key] = { sum: 0, count: 0, label: label, order: order };
-      groups[key].sum += r.index;
-      groups[key].count++;
-    });
-
-    return Object.keys(groups)
-      .map(function (key) {
-        var g = groups[key];
-        return {
-          key: key,
-          label: g.label,
-          avg: g.sum / g.count,
-          count: g.count,
-          order: g.order,
-        };
-      })
-      .sort(function (a, b) {
-        return a.order - b.order;
-      });
-  }
-
-  /* ----------------------------- Rendering ----------------------------- */
-
-  function renderAll() {
-    var rs = state.filtered;
-    if (!rs || rs.length < 2) {
-      renderEmpty();
-      return;
+  function loadGasFetch(query) {
+    if (!CFG.publicRelease || !CFG.dashboardEndpoint) {
+      return Promise.reject(new Error("Endpoint publik belum diaktifkan."));
     }
-
-    var points = rs.map(function (r) {
-      return [r.core, r.mutu];
-    });
-    var k = clamp(state.k, 2, Math.min(5, rs.length));
-    var raw = kmeans(points, k, KMEANS_SEED + rs.length);
-    state.clusters = organizeClusters(rs, raw, k);
-
-    renderKpis();
-    renderLegend();
-    renderScatter();
-    renderClusterBars();
-    renderHistogram();
-    renderUnsurBars();
-    renderServiceBars();
-    renderTrend();
-    renderRecommendations();
-    renderClusterTable();
-    renderDataTable();
-
-    els.dataSummary.textContent =
-      "Lihat Data Responden (" + rs.length + " orang)";
-  }
-
-  function renderEmpty(message) {
-    state.clusters = null;
-    els.kpiTotal.textContent = "0";
-    els.kpiTotalSub.textContent = message
-      ? "menunggu data responden"
-      : "tidak ada responden pada filter ini";
-    els.kpiIndex.textContent = "-";
-    els.kpiIndexCat.textContent = "-";
-    els.kpiIndexCat.className = "kpi-cat";
-    els.kpiK.textContent = "-";
-    els.kpiAttention.textContent = "0";
-    els.kpiAttentionSub.textContent = "tidak ada data";
-    els.scatter.innerHTML =
-      '<div class="loading-box">' +
-      esc(
-        message ||
-          "Tidak ada cukup data pada filter ini. Coba ubah atau reset filter."
-      ) +
-      "</div>";
-    els.histogram.innerHTML = "";
-    els.trendChart.innerHTML = "";
-    els.clusterLegend.innerHTML = "";
-    els.clusterBars.innerHTML = "";
-    els.unsurBars.innerHTML = "";
-    els.serviceBars.innerHTML = "";
-    els.recommendations.innerHTML =
-      '<div class="loading-box">Belum ada data untuk dianalisis.</div>';
-    els.clusterTableBody.innerHTML = "";
-    els.dataTableBody.innerHTML = "";
-    els.dataSummary.textContent = "Lihat Data Responden";
-  }
-
-  function renderKpis() {
-    var rs = state.filtered;
-    var avg = mean(
-      rs.map(function (r) {
-        return r.index;
-      })
-    );
-    var cat = category(avg);
-
-    var lowest = null;
-    state.clusters.groups.forEach(function (g) {
-      if (g.count > 0 && (!lowest || g.avgIndex < lowest.avgIndex)) lowest = g;
-    });
-
-    els.kpiTotal.textContent = num(rs.length, 0);
-    els.kpiTotalSub.textContent =
-      "dari " + num(state.all.length, 0) + " responden total";
-    els.kpiIndex.textContent = num(avg, 1);
-    els.kpiIndexCat.textContent = cat.code + " \u00b7 " + cat.label;
-    els.kpiIndexCat.className = "kpi-cat tone-" + cat.tone;
-    els.kpiK.textContent = state.clusters.k;
-    if (lowest) {
-      els.kpiAttention.textContent = num(lowest.count, 0);
-      els.kpiAttentionSub.textContent =
-        "kelompok " + lowest.name + " (" + num(lowest.avgIndex, 1) + ")";
-    } else {
-      els.kpiAttention.textContent = "0";
-      els.kpiAttentionSub.textContent = "tidak ada kelompok";
+    var params = ["action=dashboard"];
+    if (query.bulan) params.push("bulan=" + encodeURIComponent(query.bulan));
+    if (query.jenis_pelayanan) {
+      params.push("jenis_pelayanan=" + encodeURIComponent(query.jenis_pelayanan));
     }
-  }
-
-  function renderLegend() {
-    els.clusterLegend.innerHTML = state.clusters.groups
-      .map(function (g) {
-        return (
-          '<span class="legend-item"><span class="dot" style="background:' +
-          g.color +
-          '"></span>K' +
-          (g.rank + 1) +
-          " \u00b7 " +
-          esc(g.name) +
-          " (" +
-          g.count +
-          ")</span>"
-        );
-      })
-      .join("");
-  }
-
-  function renderScatter() {
-    var rs = state.filtered;
-    var groups = state.clusters.groups;
-    var W = 720;
-    var H = 460;
-    var m = { top: 24, right: 28, bottom: 62, left: 70 };
-    var iw = W - m.left - m.right;
-    var ih = H - m.top - m.bottom;
-
-    function X(v) {
-      return m.left + (v / 100) * iw;
+    if (query.jenis_kelamin) {
+      params.push("jenis_kelamin=" + encodeURIComponent(query.jenis_kelamin));
     }
-    function Y(v) {
-      return m.top + (1 - v / 100) * ih;
-    }
+    if (query.k) params.push("k=" + encodeURIComponent(query.k));
+    var base = CFG.dashboardEndpoint;
+    var url = base + (base.indexOf("?") === -1 ? "?" : "&") + params.join("&");
 
-    var s =
-      '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      '" class="chart-svg" role="img" aria-label="Diagram sebaran responden berdasarkan kepuasan layanan inti dan mutu petugas, diwarnai menurut kelompok K-Means">';
-
-    s +=
-      '<rect x="' +
-      m.left +
-      '" y="' +
-      m.top +
-      '" width="' +
-      iw +
-      '" height="' +
-      ih +
-      '" fill="#fbfdff" stroke="#e2eaf3"/>';
-
-    for (var g = 0; g <= 5; g++) {
-      var vv = g * 20;
-      var gx = X(vv);
-      var gy = Y(vv);
-      s +=
-        '<line x1="' +
-        gx +
-        '" y1="' +
-        m.top +
-        '" x2="' +
-        gx +
-        '" y2="' +
-        (m.top + ih) +
-        '" stroke="#e8eff7"/>';
-      s +=
-        '<line x1="' +
-        m.left +
-        '" y1="' +
-        gy +
-        '" x2="' +
-        (m.left + iw) +
-        '" y2="' +
-        gy +
-        '" stroke="#e8eff7"/>';
-      s +=
-        '<text x="' +
-        gx +
-        '" y="' +
-        (m.top + ih + 20) +
-        '" text-anchor="middle" class="axis-text">' +
-        vv +
-        "</text>";
-      s +=
-        '<text x="' +
-        (m.left - 10) +
-        '" y="' +
-        (gy + 4) +
-        '" text-anchor="end" class="axis-text">' +
-        vv +
-        "</text>";
-    }
-
-    rs.forEach(function (r, i) {
-      var grp = groups[r.cluster] || groups[0];
-      var cx = X(r.core).toFixed(1);
-      var cy = Y(r.mutu).toFixed(1);
-      s +=
-        '<circle cx="' +
-        cx +
-        '" cy="' +
-        cy +
-        '" r="5" fill="' +
-        grp.color +
-        '" fill-opacity="0.72" stroke="#ffffff" stroke-width="1.2">';
-      s +=
-        "<title>Responden " +
-        (i + 1) +
-        " \u00b7 Indeks " +
-        num(r.index, 1) +
-        " (" +
-        r.category.label +
-        ") \u00b7 Kelompok " +
-        grp.name +
-        "</title>";
-      s += "</circle>";
-    });
-
-    state.clusters.centroids.forEach(function (c, ci) {
-      var grp = groups[ci] || groups[0];
-      var cx = X(c[0]).toFixed(1);
-      var cy = Y(c[1]).toFixed(1);
-      s += "<g>";
-      s +=
-        '<circle cx="' +
-        cx +
-        '" cy="' +
-        cy +
-        '" r="11" fill="#fff" stroke="' +
-        grp.color +
-        '" stroke-width="3.5"/>';
-      s +=
-        '<circle cx="' +
-        cx +
-        '" cy="' +
-        cy +
-        '" r="4" fill="' +
-        grp.color +
-        '"/>';
-      s +=
-        '<text x="' +
-        cx +
-        '" y="' +
-        (Number(cy) - 17).toFixed(1) +
-        '" text-anchor="middle" class="centroid-label" fill="' +
-        grp.color +
-        '">K' +
-        (ci + 1) +
-        "</text>";
-      s +=
-        "<title>Pusat kelompok K" +
-        (ci + 1) +
-        " \u00b7 " +
-        grp.name +
-        "</title>";
-      s += "</g>";
-    });
-
-    s +=
-      '<text x="' +
-      (m.left + iw / 2) +
-      '" y="' +
-      (H - 16) +
-      '" text-anchor="middle" class="axis-title">Kepuasan Layanan Inti (0\u2013100) \u2192</text>';
-    s +=
-      '<text x="18" y="' +
-      (m.top + ih / 2) +
-      '" text-anchor="middle" class="axis-title" transform="rotate(-90 18 ' +
-      (m.top + ih / 2) +
-      ')">Mutu Petugas &amp; Sarana (0\u2013100) \u2192</text>';
-    s += "</svg>";
-
-    els.scatter.innerHTML = s;
-  }
-
-  function renderClusterBars() {
-    els.clusterBars.innerHTML = state.clusters.groups
-      .map(function (g) {
-        var pct = clamp(g.avgIndex, 0, 100);
-        return (
-          '<div class="hbar-row">' +
-          '<span class="hbar-label"><span class="dot" style="background:' +
-          g.color +
-          '"></span> ' +
-          esc(g.name) +
-          " <small>(" +
-          g.count +
-          " org)</small></span>" +
-          '<div class="hbar-track"><span style="width:' +
-          pct.toFixed(1) +
-          "%;background:" +
-          g.color +
-          '"></span></div>' +
-          '<span class="hbar-value">' +
-          num(g.avgIndex, 1) +
-          "</span>" +
-          "</div>"
-        );
-      })
-      .join("");
-  }
-
-  function renderHistogram() {
-    var rs = state.filtered;
-    var bins = [];
-    for (var i = 0; i < 10; i++) {
-      bins.push({ from: i * 10, to: i * 10 + 10, count: 0 });
-    }
-    rs.forEach(function (r) {
-      var b = Math.min(9, Math.floor(r.index / 10));
-      bins[b].count++;
-    });
-
-    var max = Math.max.apply(
-      null,
-      bins
-        .map(function (b) {
-          return b.count;
-        })
-        .concat([1])
-    );
-
-    var W = 560;
-    var H = 280;
-    var m = { top: 26, right: 16, bottom: 46, left: 36 };
-    var iw = W - m.left - m.right;
-    var ih = H - m.top - m.bottom;
-    var bw = iw / bins.length;
-
-    var s =
-      '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      '" class="chart-svg" role="img" aria-label="Histogram sebaran nilai indeks">';
-
-    for (var g = 0; g <= 4; g++) {
-      var val = Math.round((max * g) / 4);
-      var yy = m.top + ih - (ih * g) / 4;
-      s +=
-        '<line x1="' +
-        m.left +
-        '" y1="' +
-        yy +
-        '" x2="' +
-        (W - m.right) +
-        '" y2="' +
-        yy +
-        '" stroke="#e8eff7"/>';
-      s +=
-        '<text x="' +
-        (m.left - 8) +
-        '" y="' +
-        (yy + 4) +
-        '" text-anchor="end" class="axis-text">' +
-        val +
-        "</text>";
-    }
-
-    bins.forEach(function (b, i) {
-      var h = (b.count / max) * ih;
-      var x = m.left + i * bw + bw * 0.16;
-      var y = m.top + ih - h;
-      var color = binColor((b.from + b.to) / 2);
-      s +=
-        '<rect x="' +
-        x.toFixed(1) +
-        '" y="' +
-        y.toFixed(1) +
-        '" width="' +
-        (bw * 0.68).toFixed(1) +
-        '" height="' +
-        Math.max(h, 0).toFixed(1) +
-        '" rx="5" fill="' +
-        color +
-        '" opacity="0.9"><title>' +
-        b.from +
-        "\u2013" +
-        b.to +
-        ": " +
-        b.count +
-        " responden</title></rect>";
-      if (b.count > 0) {
-        s +=
-          '<text x="' +
-          (x + bw * 0.34).toFixed(1) +
-          '" y="' +
-          (y - 6).toFixed(1) +
-          '" text-anchor="middle" class="bar-value">' +
-          b.count +
-          "</text>";
-      }
-      s +=
-        '<text x="' +
-        (m.left + i * bw + bw / 2).toFixed(1) +
-        '" y="' +
-        (H - m.bottom + 18) +
-        '" text-anchor="middle" class="axis-text">' +
-        b.from +
-        "</text>";
-    });
-
-    s +=
-      '<text x="' +
-      (m.left + iw / 2) +
-      '" y="' +
-      (H - 6) +
-      '" text-anchor="middle" class="axis-title">Rentang Nilai Indeks</text>';
-    s += "</svg>";
-
-    els.histogram.innerHTML = s;
-  }
-
-  function renderUnsurBars() {
-    var rs = state.filtered;
-    els.unsurBars.innerHTML = DIMS.map(function (dim, i) {
-      var avg = mean(
-        rs.map(function (r) {
-          return r.scores[i];
-        })
-      );
-      var pct = (avg / 4) * 100;
-      var color = binColor(pct);
-      var tag =
-        dim.group === "core"
-          ? '<span class="tag">Inti</span>'
-          : '<span class="tag tag-mutu">Mutu</span>';
-      return (
-        '<div class="hbar-row">' +
-        '<span class="hbar-label"><b>' +
-        (i + 1) +
-        ".</b> " +
-        esc(dim.label) +
-        " " +
-        tag +
-        "</span>" +
-        '<div class="hbar-track"><span style="width:' +
-        pct.toFixed(1) +
-        "%;background:" +
-        color +
-        '"></span></div>' +
-        '<span class="hbar-value">' +
-        num(avg, 2) +
-        "</span>" +
-        "</div>"
-      );
-    }).join("");
-  }
-
-  function renderServiceBars() {
-    var rows = serviceStats(state.filtered);
-    if (!rows.length) {
-      els.serviceBars.innerHTML = '<p class="muted">Belum ada data layanan.</p>';
-      return;
-    }
-    els.serviceBars.innerHTML = rows
-      .map(function (row) {
-        var pct = clamp(row.avg, 0, 100);
-        var color = binColor(row.avg);
-        return (
-          '<div class="hbar-row">' +
-          '<span class="hbar-label">' +
-          esc(row.name) +
-          " <small>(" +
-          row.count +
-          ")</small></span>" +
-          '<div class="hbar-track"><span style="width:' +
-          pct.toFixed(1) +
-          "%;background:" +
-          color +
-          '"></span></div>' +
-          '<span class="hbar-value">' +
-          num(row.avg, 1) +
-          "</span>" +
-          "</div>"
-        );
-      })
-      .join("");
-  }
-
-  function renderTrend() {
-    var data = trendBuckets(state.filtered);
-    if (!data.length) {
-      els.trendChart.innerHTML =
-        '<p class="muted">Tanggal survei tidak tersedia pada data ini.</p>';
-      return;
-    }
-
-    var W = 560;
-    var H = 290;
-    var m = { top: 28, right: 16, bottom: 62, left: 38 };
-    var iw = W - m.left - m.right;
-    var ih = H - m.top - m.bottom;
-    var n = data.length;
-    var slot = iw / n;
-    var bw = Math.min(slot * 0.62, 46);
-
-    var s =
-      '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      '" class="chart-svg" role="img" aria-label="Grafik tren indeks per periode">';
-
-    for (var g = 0; g <= 4; g++) {
-      var val = g * 25;
-      var yy = m.top + ih - (ih * val) / 100;
-      s +=
-        '<line x1="' +
-        m.left +
-        '" y1="' +
-        yy +
-        '" x2="' +
-        (W - m.right) +
-        '" y2="' +
-        yy +
-        '" stroke="#e8eff7"/>';
-      s +=
-        '<text x="' +
-        (m.left - 8) +
-        '" y="' +
-        (yy + 4) +
-        '" text-anchor="end" class="axis-text">' +
-        val +
-        "</text>";
-    }
-
-    data.forEach(function (d, i) {
-      var h = (d.avg / 100) * ih;
-      var x = m.left + i * slot + (slot - bw) / 2;
-      var y = m.top + ih - h;
-      var color = binColor(d.avg);
-      s +=
-        '<rect x="' +
-        x.toFixed(1) +
-        '" y="' +
-        y.toFixed(1) +
-        '" width="' +
-        bw.toFixed(1) +
-        '" height="' +
-        Math.max(h, 1).toFixed(1) +
-        '" rx="5" fill="' +
-        color +
-        '" opacity="0.9"><title>' +
-        esc(d.label) +
-        " \u00b7 " +
-        num(d.avg, 1) +
-        " \u00b7 " +
-        d.count +
-        " responden</title></rect>";
-      s +=
-        '<text x="' +
-        (x + bw / 2).toFixed(1) +
-        '" y="' +
-        (y - 6).toFixed(1) +
-        '" text-anchor="middle" class="bar-value">' +
-        num(d.avg, 1) +
-        "</text>";
-
-      var lx = (m.left + i * slot + slot / 2).toFixed(1);
-      if (n > 7) {
-        s +=
-          '<text x="' +
-          lx +
-          '" y="' +
-          (m.top + ih + 16) +
-          '" text-anchor="end" class="axis-text" transform="rotate(-35 ' +
-          lx +
-          " " +
-          (m.top + ih + 16) +
-          ')">' +
-          esc(d.label) +
-          "</text>";
-      } else {
-        s +=
-          '<text x="' +
-          lx +
-          '" y="' +
-          (m.top + ih + 20) +
-          '" text-anchor="middle" class="axis-text">' +
-          esc(d.label) +
-          "</text>";
-      }
-    });
-
-    s +=
-      '<text x="' +
-      (m.left + iw / 2) +
-      '" y="' +
-      (H - 8) +
-      '" text-anchor="middle" class="axis-title">Periode Survei</text>';
-    s += "</svg>";
-
-    els.trendChart.innerHTML = s;
-  }
-
-  function renderRecommendations() {
-    var rs = state.filtered;
-    var cards = [];
-
-    var dimAvg = DIMS.map(function (dim, i) {
-      var a = mean(
-        rs.map(function (r) {
-          return r.scores[i];
-        })
-      );
-      return { label: dim.label, avg: a, pct: (a / 4) * 100 };
-    });
-    var sortedDims = dimAvg.slice().sort(function (a, b) {
-      return a.avg - b.avg;
-    });
-    var lowestDim = sortedDims[0];
-    var highestDim = sortedDims[sortedDims.length - 1];
-
-    if (lowestDim) {
-      cards.push({
-        tone: "warn",
-        title: "Unsur terendah",
-        main: lowestDim.label,
-        desc:
-          "Nilai " +
-          num(lowestDim.avg, 2) +
-          " dari 4 (" +
-          num(lowestDim.pct, 1) +
-          "). Jadikan prioritas perbaikan.",
-      });
-    }
-
-    var svc = serviceStats(rs);
-    if (svc.length > 1) {
-      var lowSvc = svc[svc.length - 1];
-      cards.push({
-        tone: "warn",
-        title: "Layanan dengan indeks terendah",
-        main: lowSvc.name,
-        desc:
-          "Indeks " +
-          num(lowSvc.avg, 1) +
-          " dari " +
-          lowSvc.count +
-          " responden. Perlu evaluasi alur layanan.",
-      });
-    }
-
-    if (state.clusters) {
-      var lowGroup = null;
-      state.clusters.groups.forEach(function (g) {
-        if (g.count > 0 && (!lowGroup || g.avgIndex < lowGroup.avgIndex)) {
-          lowGroup = g;
-        }
-      });
-      if (lowGroup) {
-        cards.push({
-          tone: "warn",
-          title: "Kelompok perlu perhatian",
-          main: lowGroup.name,
-          desc:
-            lowGroup.count +
-            " responden dengan indeks rata-rata " +
-            num(lowGroup.avgIndex, 1) +
-            ".",
-        });
-      }
-    }
-
-    if (highestDim) {
-      cards.push({
-        tone: "good",
-        title: "Kekuatan pelayanan",
-        main: highestDim.label,
-        desc:
-          "Nilai " +
-          num(highestDim.avg, 2) +
-          " dari 4 (" +
-          num(highestDim.pct, 1) +
-          "). Pertahankan kualitasnya.",
-      });
-    }
-
-    els.recommendations.innerHTML = cards
-      .map(function (c) {
-        return (
-          '<div class="insight-card ' +
-          c.tone +
-          '">' +
-          '<div class="insight-title">' +
-          esc(c.title) +
-          "</div>" +
-          '<div class="insight-main">' +
-          esc(c.main) +
-          "</div>" +
-          '<div class="insight-desc">' +
-          esc(c.desc) +
-          "</div>" +
-          "</div>"
-        );
-      })
-      .join("");
-  }
-
-  function renderClusterTable() {
-    els.clusterTableBody.innerHTML = state.clusters.groups
-      .map(function (g) {
-        var scores = g.avgScores;
-        var maxI = 0;
-        var minI = 0;
-        for (var i = 1; i < scores.length; i++) {
-          if (scores[i] > scores[maxI]) maxI = i;
-          if (scores[i] < scores[minI]) minI = i;
-        }
-        var cat = category(g.avgIndex);
-        return (
-          "<tr>" +
-          '<td><span class="dot" style="background:' +
-          g.color +
-          '"></span> <strong>' +
-          esc(g.name) +
-          "</strong></td>" +
-          "<td>" +
-          g.count +
-          "</td>" +
-          "<td><strong>" +
-          num(g.avgIndex, 1) +
-          "</strong></td>" +
-          '<td><span class="pill tone-' +
-          cat.tone +
-          '">' +
-          cat.code +
-          " \u00b7 " +
-          cat.label +
-          "</span></td>" +
-          '<td class="small">Tertinggi: ' +
-          esc(DIMS[maxI].label) +
-          " (" +
-          num(scores[maxI], 2) +
-          ")<br>Terendah: " +
-          esc(DIMS[minI].label) +
-          " (" +
-          num(scores[minI], 2) +
-          ")</td>" +
-          "</tr>"
-        );
-      })
-      .join("");
-  }
-
-  function renderDataTable() {
-    var rs = state.filtered.slice().sort(function (a, b) {
-      return b.index - a.index;
-    });
-    els.dataTableBody.innerHTML = rs
-      .map(function (r, i) {
-        var grp =
-          state.clusters.groups[r.cluster] || state.clusters.groups[0];
-        return (
-          "<tr>" +
-          "<td>" +
-          (i + 1) +
-          "</td>" +
-          "<td>" +
-          esc(r.dateKey ? prettyDate(r.dateKey) : r.tanggal || "-") +
-          "</td>" +
-          "<td>" +
-          esc(r.gender || "-") +
-          "</td>" +
-          "<td>" +
-          esc(r.usia || "-") +
-          "</td>" +
-          "<td>" +
-          esc(r.layanan || "-") +
-          "</td>" +
-          "<td><strong>" +
-          num(r.index, 1) +
-          "</strong></td>" +
-          '<td><span class="pill tone-' +
-          r.category.tone +
-          '">' +
-          r.category.label +
-          "</span></td>" +
-          "<td><span class=\"dot\" style=\"background:" +
-          grp.color +
-          '"></span> ' +
-          esc(grp.name) +
-          "</td>" +
-          "</tr>"
-        );
-      })
-      .join("");
-  }
-
-  /* ------------------------------- Loading ----------------------------- */
-
-  function setBadge(text, cls, title) {
-    els.sourceBadge.textContent = text;
-    els.sourceBadge.className = "source-badge " + (cls || "");
-    els.sourceBadge.title = title || "";
-  }
-
-  function setNote(text) {
-    if (text) {
-      els.dataNote.textContent = text;
-      els.dataNote.hidden = false;
-    } else {
-      els.dataNote.textContent = "";
-      els.dataNote.hidden = true;
-    }
-  }
-
-  function normalizeRows(data) {
-    var rows = Array.isArray(data)
-      ? data
-      : data &&
-        (data.data || data.rows || data.values || data.result || data.records);
-    return Array.isArray(rows) ? rows : null;
-  }
-
-  function parseRows(rows) {
-    if (!rows) {
-      var formatErr = new Error("format data tidak dikenali");
-      formatErr.code = "invalid";
-      formatErr.skipJsonp = true;
-      throw formatErr;
-    }
-    var parsed = rows.map(buildRespondent).filter(Boolean);
-    if (parsed.length < 2) {
-      var insufficient = new Error(
-        rows.length ? "data responden belum cukup" : "belum ada data responden"
-      );
-      insufficient.code = rows.length ? "few" : "empty";
-      insufficient.skipJsonp = true;
-      throw insufficient;
-    }
-    return parsed;
-  }
-
-  function fetchJsonLive() {
-    var url =
-      ENDPOINT +
-      (ENDPOINT.indexOf("?") === -1 ? "?" : "&") +
-      "action=dashboard&_=" +
-      Date.now();
-    return fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      cache: "no-store",
-    })
+    return fetch(url, { cache: "no-store", credentials: "omit" })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.text();
+        return res.json();
       })
-      .then(function (txt) {
-        var data;
-        try {
-          data = JSON.parse(txt);
-        } catch (e) {
-          var err = new Error("respons bukan JSON");
-          err.skipJsonp = true;
-          throw err;
+      .then(function (data) {
+        if (!data || data.ok !== true) {
+          throw new Error((data && data.error) || "Data tidak tersedia.");
         }
-        return parseRows(normalizeRows(data));
+        if (data.sumber !== "aktual") {
+          throw new Error("Sumber data publik tidak valid.");
+        }
+        return data;
       });
   }
 
-  function jsonpLive() {
-    return new Promise(function (resolve, reject) {
-      var cbName =
-        "__skmDashboard" + Date.now() + Math.floor(Math.random() * 1000);
-      var script = document.createElement("script");
-      var done = false;
-      var timer = setTimeout(function () {
-        finish(new Error("JSONP timeout"));
-      }, 8000);
+  function loadSource(query) {
+    if (state.source === "gasRun") return loadGasRun(query);
+    if (state.source === "gasFetch") return loadGasFetch(query);
+    return loadSynthetic(query);
+  }
 
-      function finish(err, data) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (script.parentNode) script.parentNode.removeChild(script);
-        try {
-          delete window[cbName];
-        } catch (e) {
-          window[cbName] = undefined;
-        }
-        if (err) reject(err);
-        else resolve(data);
+  // -------------------------------------------------------------------------
+  // Pemuatan dan status
+  // -------------------------------------------------------------------------
+
+  function setBusy(busy) {
+    var btn = $("refreshBtn");
+    if (btn) {
+      btn.disabled = busy;
+      btn.textContent = busy ? "Memuat…" : "Muat Ulang";
+    }
+    if (busy) {
+      var badge = $("sourceBadge");
+      if (badge) {
+        badge.textContent = "Memuat data…";
+        badge.className = "source-badge loading";
       }
+      setStatus("Memuat data dashboard.");
+    }
+  }
 
-      window[cbName] = function (data) {
-        try {
-          finish(null, parseRows(normalizeRows(data)));
-        } catch (e) {
-          finish(e);
+  function showError(err) {
+    var panel = $("errorPanel");
+    var detail = $("errorDetail");
+    if (panel) panel.hidden = false;
+    if (detail) detail.textContent = " " + ((err && err.message) || "Silakan coba lagi.");
+    var badge = $("sourceBadge");
+    if (badge) {
+      badge.textContent = "Data tidak tersedia";
+      badge.className = "source-badge error";
+    }
+    setStatus("Data tidak tersedia.");
+  }
+
+  function hideError() {
+    var panel = $("errorPanel");
+    if (panel) panel.hidden = true;
+    if ($("errorDetail")) $("errorDetail").textContent = "";
+  }
+
+  function load() {
+    if (state.loading) return;
+    state.loading = true;
+    setBusy(true);
+    hideError();
+
+    loadSource(state.query)
+      .then(function (data) {
+        var valid = CORE.validateAggregate(data);
+        if (!valid.ok) throw new Error(valid.error);
+
+        state.retryK = false;
+        state.data = data;
+        render(data);
+        setStatus(
+          "Data " +
+            (data.sumber === "sintetis" ? "sintetis" : "aktual") +
+            " diperbarui " +
+            dateTimeLabel(data.generatedAt) +
+            "."
+        );
+      })
+      .catch(function (err) {
+        var pesan = (err && err.message) || "";
+        // Bila k manual menjadi tidak sah setelah filter berubah, kembali ke
+        // mode otomatis satu kali lalu muat ulang.
+        if (
+          state.query.k &&
+          !state.retryK &&
+          /parameter k|rentang|k di luar|k tidak tersedia|minimal 2/i.test(pesan)
+        ) {
+          state.retryK = true;
+          state.query.k = "";
+          window.setTimeout(load, 0);
+          return;
         }
-      };
-      script.onerror = function () {
-        finish(new Error("JSONP gagal dimuat"));
-      };
-      script.src =
-        ENDPOINT +
-        (ENDPOINT.indexOf("?") === -1 ? "?" : "&") +
-        "action=dashboard&callback=" +
-        cbName +
-        "&_=" +
-        Date.now();
-      document.body.appendChild(script);
-    });
+        showError(err);
+      })
+      .then(function () {
+        state.loading = false;
+        setBusy(false);
+      });
   }
 
-  function loadLive() {
-    return fetchJsonLive().catch(function (err) {
-      if (err && err.skipJsonp) throw err;
-      return jsonpLive();
+  // -------------------------------------------------------------------------
+  // Filter dan banner
+  // -------------------------------------------------------------------------
+
+  function fillSelect(el, values, semuaLabel, labelFn) {
+    var html = '<option value="">' + esc(semuaLabel) + "</option>";
+    values.forEach(function (v) {
+      html +=
+        '<option value="' +
+        esc(v) +
+        '">' +
+        esc(labelFn ? labelFn(v) : v) +
+        "</option>";
     });
+    el.innerHTML = html;
   }
 
-  function dataSignature(rows) {
-    var parts = rows.map(function (r) {
-      return [
-        r.dateKey,
-        r.gender,
-        r.usia,
-        r.layanan,
-        r.index.toFixed(3),
-        r.scores.join(","),
-      ].join("~");
+  function renderFilters(data) {
+    var bulan = data.options.bulan || [];
+    var layanan = data.options.jenis_pelayanan || [];
+    var gender = data.options.jenis_kelamin || [];
+
+    fillSelect($("filterMonth"), bulan, "Semua bulan", monthLabel);
+    fillSelect($("filterService"), layanan, "Semua layanan", null);
+    fillSelect($("filterGender"), gender, "Semua", null);
+
+    function pasang(id, nilai, daftar) {
+      var el = $(id);
+      if (daftar.indexOf(nilai) === -1) {
+        el.value = "";
+        return "";
+      }
+      el.value = nilai;
+      return nilai;
+    }
+
+    state.query.bulan = pasang("filterMonth", state.query.bulan, bulan);
+    state.query.jenis_pelayanan = pasang(
+      "filterService",
+      state.query.jenis_pelayanan,
+      layanan
+    );
+    state.query.jenis_kelamin = pasang("filterGender", state.query.jenis_kelamin, gender);
+
+    var ks = data.kmeans.elbow.map(function (e) {
+      return e.k;
     });
-    return rows.length + "|" + parts.join("|");
+    var kEl = $("filterK");
+    var kHtml = '<option value="">Otomatis (Elbow + Silhouette)</option>';
+    ks.forEach(function (k) {
+      kHtml += '<option value="' + k + '">k = ' + k + "</option>";
+    });
+    kEl.innerHTML = kHtml;
+    kEl.disabled = ks.length === 0;
+    if (state.query.k && ks.indexOf(parseInt(state.query.k, 10)) === -1) {
+      state.query.k = "";
+    }
+    kEl.value = state.query.k;
   }
 
-  function describeLoadError(err) {
-    if (!ENDPOINT) {
-      return {
-        badge: "Endpoint belum diatur",
-        badgeClass: "error",
-        barClass: "error",
-        reason: "alamat Web App Apps Script belum diisi",
-        status: "Endpoint data belum diatur. Isi ENDPOINT di dashboard.js.",
-        note: "Dashboard memerlukan URL Web App Apps Script. Isi ENDPOINT di dashboard.js lalu unggah ulang ke GitHub.",
-      };
+  function renderBanner(data) {
+    var banner = $("sourceBanner");
+    var badge = $("sourceBadge");
+    if (!banner || !badge) return;
+    var waktu = dateTimeLabel(data.generatedAt);
+    if (data.sumber === "sintetis") {
+      banner.className = "source-banner demo";
+      banner.textContent =
+        "DATA SINTETIS (DEMO) — bukan data responden aktual. Diagram sebar titik hanya untuk demonstrasi. Diperbarui " +
+        waktu +
+        ".";
+      badge.textContent = "DATA SINTETIS (DEMO)";
+      badge.className = "source-badge demo";
+    } else if (CFG.publicRelease) {
+      banner.className = "source-banner public";
+      banner.textContent =
+        "Data aktual (agregat). Diperbarui " +
+        waktu +
+        ". Data dimuat saat halaman dibuka atau Muat Ulang ditekan.";
+      badge.textContent = "Data aktual";
+      badge.className = "source-badge actual";
+    } else {
+      banner.className = "source-banner limited";
+      banner.textContent =
+        "Akses terbatas — data aktual. Halaman ini mengikuti pengaturan akses deploy Google Apps Script. Diperbarui " +
+        waktu +
+        ".";
+      badge.textContent = "Akses terbatas — data aktual";
+      badge.className = "source-badge actual";
+    }
+  }
+
+  function renderFilterStatus(data) {
+    var bagian = [];
+    if (data.filter.bulan) bagian.push("Bulan " + monthLabel(data.filter.bulan));
+    if (data.filter.jenis_pelayanan) {
+      bagian.push("Layanan " + data.filter.jenis_pelayanan);
+    }
+    if (data.filter.jenis_kelamin) {
+      bagian.push("Jenis kelamin " + data.filter.jenis_kelamin);
+    }
+    var el = $("filterStatus");
+    el.textContent =
+      (bagian.length ? bagian.join(" · ") : "Menampilkan seluruh data") +
+      ". " +
+      data.n_valid +
+      " responden valid pada filter ini.";
+  }
+
+  // -------------------------------------------------------------------------
+  // KPI dan pesan
+  // -------------------------------------------------------------------------
+
+  function renderKpis(data) {
+    $("kpiValid").textContent = data.n_valid;
+    $("kpiExcluded").textContent = data.n_excluded;
+
+    var ikmEl = $("kpiIkm");
+    var mutuEl = $("kpiIkmMutu");
+    var kinerjaEl = $("kpiIkmKinerja");
+    if (data.ikm) {
+      ikmEl.textContent = fmt2(data.ikm.value);
+      mutuEl.textContent = "Mutu " + data.ikm.mutu;
+      mutuEl.className = "kpi-cat tone-" + data.ikm.mutu.toLowerCase();
+      kinerjaEl.textContent = " · " + data.ikm.kinerja;
+    } else {
+      ikmEl.textContent = "—";
+      mutuEl.textContent = "Data tidak cukup";
+      mutuEl.className = "kpi-cat tone-c";
+      kinerjaEl.textContent = "";
     }
 
-    var code = err && err.code;
-
-    if (code === "empty") {
-      return {
-        badge: "Menunggu data survei",
-        badgeClass: "waiting",
-        barClass: "off",
-        reason: "spreadsheet belum berisi data responden",
-        status: "Belum ada data di spreadsheet. Menunggu pengisian baru\u2026",
-        note: "Spreadsheet belum berisi data responden. Dashboard akan menampilkan hasil secara otomatis begitu ada pengisian survei baru.",
-      };
+    var km = data.kmeans;
+    $("kpiK").textContent = km.status === "ok" && km.k ? km.k : "—";
+    var silEl = $("kpiSilhouette");
+    if (km.status === "ok" && km.silhouette !== null) {
+      silEl.textContent =
+        "Silhouette " +
+        fmt3(km.silhouette) +
+        " (" +
+        (km.interpretasiSilhouette || "—") +
+        ")";
+    } else if (km.status === "data_belum_cukup") {
+      silEl.textContent = "Belum cukup untuk pengelompokan";
+    } else if (km.status === "tidak_tersedia") {
+      silEl.textContent = "Tidak tersedia";
+    } else {
+      silEl.textContent = "—";
     }
 
-    if (code === "few") {
-      return {
-        badge: "Data belum cukup",
-        badgeClass: "waiting",
-        barClass: "off",
-        reason: "data responden belum mencapai 2 orang",
-        status: "Menunggu responden berikutnya di spreadsheet\u2026",
-        note: "Baru ada 1 responden di spreadsheet. Dashboard memerlukan minimal 2 responden untuk menghitung kelompok K-Means.",
-      };
+    var atensi = (km.klaster || []).filter(function (k) {
+      return k.perluPerhatian;
+    });
+    var atensiEl = $("kpiAttention");
+    var atensiSub = $("kpiAttentionSub");
+    if (atensi.length) {
+      atensiEl.textContent = atensi
+        .map(function (k) {
+          return k.id + " (" + k.ukuran + ")";
+        })
+        .join(", ");
+      atensiEl.className = "kpi-value text";
+      atensiSub.textContent = "rata-rata gabungan di bawah NRR keseluruhan";
+    } else if (km.status === "ok") {
+      atensiEl.textContent = "Tidak ada";
+      atensiEl.className = "kpi-value";
+      atensiSub.textContent = "tidak ada klaster berukuran \u2265 5 di bawah rata-rata";
+    } else {
+      atensiEl.textContent = "—";
+      atensiEl.className = "kpi-value";
+      atensiSub.textContent = "belum ada hasil klaster";
     }
+  }
 
-    if (code === "invalid") {
-      return {
-        badge: "Format data tidak sesuai",
-        badgeClass: "error",
-        barClass: "error",
-        reason: "format data spreadsheet tidak dikenali",
-        status: "Format data spreadsheet tidak dikenali. Mencoba lagi otomatis\u2026",
-        note: "Data spreadsheet tidak memuat kolom jawaban survei (q1\u2013q9). Periksa header spreadsheet dan fungsi doGet pada Apps Script.",
-      };
+  function renderMessages(data) {
+    var ul = $("dataMessages");
+    ul.innerHTML = "";
+    (data.pesan || []).forEach(function (pesan) {
+      var li = document.createElement("li");
+      if (/substansial|perlu dievaluasi|tidak cukup|dikeluarkan/i.test(pesan)) {
+        li.className = "warn";
+      }
+      li.textContent = pesan;
+      ul.appendChild(li);
+    });
+    if (!ul.children.length) ul.hidden = true;
+    else ul.hidden = false;
+  }
+
+  function render(data) {
+    renderBanner(data);
+    renderFilters(data);
+    renderFilterStatus(data);
+    renderKpis(data);
+    renderMessages(data);
+    renderCharts(data);
+    renderClusters(data);
+    renderScatter(data);
+    renderDetail(data);
+  }
+
+  // -------------------------------------------------------------------------
+  // Grafik
+  // -------------------------------------------------------------------------
+
+  function showCanvas(id) {
+    var canvas = $(id);
+    if (!canvas) return;
+    canvas.hidden = false;
+    var kosong = canvas.parentNode.querySelector(".chart-empty");
+    if (kosong) kosong.remove();
+  }
+
+  function destroyChart(id) {
+    if (state.charts[id]) {
+      state.charts[id].destroy();
+      delete state.charts[id];
     }
+  }
 
+  function emptyChart(id, teks) {
+    var canvas = $(id);
+    if (!canvas) return;
+    destroyChart(id);
+    canvas.hidden = true;
+    var host = canvas.parentNode;
+    var kosong = host.querySelector(".chart-empty");
+    if (!kosong) {
+      kosong = document.createElement("p");
+      kosong.className = "chart-empty";
+      host.appendChild(kosong);
+    }
+    kosong.textContent = teks;
+  }
+
+  function makeChart(id, config) {
+    var canvas = $(id);
+    if (!canvas) return;
+    if (typeof Chart === "undefined") {
+      emptyChart(id, "Pustaka grafik tidak dapat dimuat. Nilai tetap tersedia pada tabel di bawah.");
+      return;
+    }
+    showCanvas(id);
+    destroyChart(id);
+    state.charts[id] = new Chart(canvas.getContext("2d"), config);
+  }
+
+  function sumbuY(min, max, judul) {
     return {
-      badge: "Gagal memuat data",
-      badgeClass: "error",
-      barClass: "error",
-      reason: "koneksi ke Apps Script gagal atau respons tidak valid",
-      status: "Gagal mengambil data dari spreadsheet. Mencoba lagi otomatis\u2026",
-      note: "Dashboard gagal mengambil data dari Apps Script. Pastikan deployment Web App (doGet) aktif dengan akses \u201cAnyone\u201d. Dashboard akan mencoba lagi secara otomatis.",
+      min: min,
+      max: max,
+      title: { display: !!judul, text: judul || "" },
+      ticks: { precision: 0 },
+      grid: { color: "rgba(82, 96, 109, 0.12)" },
     };
   }
 
-  function updateRealtimeStatus() {
-    if (!els.realtimeBar) return;
-
-    els.realtimeToggle.setAttribute(
-      "aria-pressed",
-      state.realtime ? "true" : "false"
-    );
-    els.realtimeLabel.textContent = state.realtime ? "Realtime" : "Realtime mati";
-
-    var cls = "realtime-bar";
-    var text;
-    var meta = "";
-    var info = state.lastError ? describeLoadError(state.lastError) : null;
-
-    if (!state.lastUpdated) {
-      if (info) {
-        cls += " " + info.barClass;
-        text = info.status;
-      } else {
-        text = state.loading
-          ? "Mengambil data dari spreadsheet\u2026"
-          : "Menyiapkan pembaruan otomatis\u2026";
-      }
-    } else if (!state.realtime) {
-      cls += " off";
-      text = "Pembaruan otomatis dimatikan.";
-      meta = "Terakhir diperbarui " + clockTime(state.lastUpdated);
-    } else if (document.hidden) {
-      cls += " off";
-      text = "Pembaruan otomatis dijeda saat tab tidak aktif.";
-      meta = "Terakhir diperbarui " + clockTime(state.lastUpdated);
-    } else if (state.failures > 0 && info) {
-      cls += " " + info.barClass;
-      text = state.all.length
-        ? "Gagal memperbarui (" +
-          info.reason +
-          "). Data terakhir tetap ditampilkan; mencoba lagi otomatis\u2026"
-        : info.status;
-      meta = state.all.length
-        ? "Data terakhir " + clockTime(state.lastUpdated)
-        : "";
-    } else if (state.source !== "live") {
-      cls += " " + (info ? info.barClass : "off");
-      text = info ? info.status : "Menunggu data dari spreadsheet.";
-      meta = state.lastUpdated
-        ? "Diperbarui " + clockTime(state.lastUpdated)
-        : "";
+  function renderCharts(data) {
+    // NRR per unsur
+    if (!data.nrr) {
+      emptyChart(
+        "nrrChart",
+        "NRR belum tersedia pada filter ini (kurang dari 5 responden)."
+      );
     } else {
-      var secs = nextRefreshAt
-        ? Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000))
-        : 0;
-      text = "Pembaruan otomatis aktif";
-      if (secs) text += " \u00b7 berikutnya " + secs + " dtk";
-      if (state.newCount > 0) text += " \u00b7 " + state.newCount + " responden baru";
-      meta = "Diperbarui " + clockTime(state.lastUpdated);
+      var labels = CORE.UNSUR.map(function (u) {
+        return u.kode + " — " + u.nama;
+      });
+      makeChart("nrrChart", {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "NRR",
+              data: data.nrr,
+              backgroundColor: data.nrr.map(function (v) {
+                if (v < 2.5) return "#c0392b";
+                if (v < 3) return "#f4a300";
+                return "#1b7f4b";
+              }),
+              borderRadius: 6,
+              maxBarThickness: 42,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return "NRR " + fmt2(ctx.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            y: sumbuY(1, 4, "Skala 1–4"),
+            x: {
+              ticks: { autoSkip: false, maxRotation: 55, minRotation: 0 },
+              grid: { display: false },
+            },
+          },
+        },
+      });
     }
 
-    els.realtimeBar.className = cls;
-    if (els.realtimeStatus.textContent !== text) {
-      els.realtimeStatus.textContent = text;
+    // Tren bulanan
+    var bulanLabels = data.trenBulanan.map(function (t) {
+      return monthLabel(t.bulan);
+    });
+    var trenNilai = data.trenBulanan.map(function (t) {
+      return t.ikm;
+    });
+    makeChart("trendChart", {
+      type: "line",
+      data: {
+        labels: bulanLabels,
+        datasets: [
+          {
+            label: "IKM",
+            data: trenNilai,
+            borderColor: "#004e92",
+            backgroundColor: "rgba(0, 78, 146, 0.12)",
+            fill: true,
+            spanGaps: false,
+            tension: 0.25,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return ctx.raw == null ? "Data tidak cukup" : "IKM " + fmt2(ctx.raw);
+              },
+            },
+          },
+        },
+        scales: {
+          y: sumbuY(25, 100, "IKM"),
+          x: { grid: { display: false } },
+        },
+      },
+    });
+
+    // IKM per layanan
+    var tampil = data.perLayanan.filter(function (x) {
+      return !x.suppressed && x.ikm !== null;
+    });
+    if (!tampil.length) {
+      emptyChart(
+        "serviceChart",
+        "Belum ada jenis layanan dengan minimal 5 responden pada filter ini."
+      );
+    } else {
+      makeChart("serviceChart", {
+        type: "bar",
+        data: {
+          labels: tampil.map(function (x) {
+            return x.layanan;
+          }),
+          datasets: [
+            {
+              label: "IKM",
+              data: tampil.map(function (x) {
+                return x.ikm;
+              }),
+              backgroundColor: "#004e92",
+              borderRadius: 6,
+              maxBarThickness: 46,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return "IKM " + fmt2(ctx.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            y: sumbuY(0, 100, "IKM"),
+            x: {
+              ticks: { maxRotation: 35 },
+              grid: { display: false },
+            },
+          },
+        },
+      });
     }
-    if (els.lastUpdate.textContent !== meta) {
-      els.lastUpdate.textContent = meta;
-    }
+
+    renderClusterChart(data);
   }
 
-  function clearRefreshTimer() {
-    if (refreshTimer) {
-      clearTimeout(refreshTimer);
-      refreshTimer = null;
-    }
-    nextRefreshAt = 0;
-  }
-
-  function scheduleRefresh(delay) {
-    clearRefreshTimer();
-    if (!state.realtime || !ENDPOINT || document.hidden) {
-      updateRealtimeStatus();
+  function renderClusterChart(data) {
+    var klaster = (data.kmeans.klaster || []).filter(function (k) {
+      return k.centroid;
+    });
+    if (!klaster.length) {
+      emptyChart(
+        "clusterChart",
+        data.kmeans.status === "ok"
+          ? "Tidak ada klaster berukuran minimal 5 responden untuk ditampilkan."
+          : "Pengelompokan K-Means belum tersedia pada filter ini."
+      );
       return;
     }
-    nextRefreshAt = Date.now() + delay;
-    refreshTimer = setTimeout(function () {
-      refreshTimer = null;
-      nextRefreshAt = 0;
-      loadData({ silent: true });
-    }, delay);
-    updateRealtimeStatus();
+    var datasets = klaster.map(function (k, i) {
+      var warna = PALETTE[i % PALETTE.length];
+      return {
+        label: k.id + " — " + k.label,
+        data: k.centroid,
+        backgroundColor: warna + "cc",
+        borderColor: warna,
+        borderWidth: 1,
+        borderRadius: 4,
+      };
+    });
+    makeChart("clusterChart", {
+      type: "bar",
+      data: { labels: CORE.UNSUR.map(function (u) { return u.kode; }), datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                var i = items[0].dataIndex;
+                return CORE.UNSUR[i].kode + " — " + CORE.UNSUR[i].nama;
+              },
+              label: function (ctx) {
+                return ctx.dataset.label + ": " + fmt2(ctx.raw);
+              },
+            },
+          },
+        },
+        scales: {
+          y: sumbuY(1, 4, "Rata-rata skor (1–4)"),
+          x: { grid: { display: false } },
+        },
+      },
+    });
   }
 
-  function flashKpis() {
-    var section = document.querySelector(".kpis");
-    if (!section) return;
-    section.classList.remove("flash");
-    void section.offsetWidth;
-    section.classList.add("flash");
-    setTimeout(function () {
-      section.classList.remove("flash");
-    }, 1700);
-  }
+  // -------------------------------------------------------------------------
+  // Tabel klaster
+  // -------------------------------------------------------------------------
 
-  function startTicker() {
-    if (tickTimer) return;
-    tickTimer = setInterval(updateRealtimeStatus, 1000);
-  }
+  function renderClusters(data) {
+    var body = $("clusterTableBody");
+    var centroidBody = $("centroidTableBody");
+    var alert = $("clusterAlert");
+    var km = data.kmeans;
 
-  function loadData(options) {
-    options = options || {};
-    var silent = !!options.silent;
-
-    if (state.loading) return;
-    state.loading = true;
-    clearRefreshTimer();
-
-    if (!silent) {
-      setBadge("Memuat data\u2026", "loading");
-      setNote("");
-      els.refreshBtn.disabled = true;
-      if (!state.lastUpdated) {
-        els.scatter.innerHTML =
-          '<div class="loading-box">Mengambil dan mengolah data\u2026</div>';
-      }
+    if (km.status !== "ok" || !km.klaster.length) {
+      var teks =
+        km.status === "data_belum_cukup"
+          ? "Jumlah data belum mencukupi untuk pengelompokan K-Means (minimal 10 responden)."
+          : "Hasil pengelompokan tidak tersedia pada filter ini.";
+      body.innerHTML = '<tr><td colspan="6" class="muted">' + esc(teks) + "</td></tr>";
+      centroidBody.innerHTML =
+        '<tr><td colspan="10" class="muted">' + esc(teks) + "</td></tr>";
+      alert.hidden = true;
+      return;
     }
-    updateRealtimeStatus();
 
-    var live = ENDPOINT
-      ? loadLive()
-      : Promise.reject(new Error("endpoint dashboard belum diatur"));
-
-    live
-      .then(function (respondents) {
-        return { respondents: respondents, source: "live", error: null };
+    body.innerHTML = km.klaster
+      .map(function (k) {
+        var prioritas = k.unsurPrioritas
+          ? esc(k.unsurPrioritas.kode) +
+            " — " +
+            esc(k.unsurPrioritas.unsur) +
+            " (selisih " +
+            fmt2(k.unsurPrioritas.selisih) +
+            ")"
+          : "—";
+        return (
+          "<tr>" +
+          "<td><strong>" +
+          esc(k.id) +
+          "</strong></td>" +
+          "<td>" +
+          esc(k.label) +
+          "</td>" +
+          '<td class="num">' +
+          (k.ukuran === "<5" ? "kurang dari 5" : k.ukuran) +
+          "</td>" +
+          '<td class="num">' +
+          (k.rataGabungan === null ? "—" : fmt2(k.rataGabungan)) +
+          "</td>" +
+          "<td>" +
+          (k.perluPerhatian
+            ? '<span class="pill warn">Ya</span>'
+            : k.ukuran === "<5"
+              ? '<span class="pill">Tidak dirinci</span>'
+              : '<span class="pill ok">Tidak</span>') +
+          "</td>" +
+          "<td>" +
+          prioritas +
+          "</td>" +
+          "</tr>"
+        );
       })
-      .catch(function (err) {
-        // Jangan ganti data live yang sudah tampil hanya karena satu
-        // permintaan gagal. Data lama tetap dipakai sampai berhasil lagi.
-        if (state.source === "live" && state.all.length) {
-          return { respondents: null, source: "live", error: err };
+      .join("");
+
+    centroidBody.innerHTML = km.klaster
+      .map(function (k) {
+        var sel;
+        if (k.centroid) {
+          sel = k.centroid
+            .map(function (v) {
+              return '<td class="num">' + fmt2(v) + "</td>";
+            })
+            .join("");
+        } else {
+          sel =
+            '<td colspan="9" class="muted">kurang dari 5 responden — rincian tidak ditampilkan</td>';
         }
-        return { respondents: null, source: "error", error: err };
+        return (
+          "<tr><td><strong>" + esc(k.id) + "</strong></td>" + sel + "</tr>"
+        );
       })
-      .then(function (result) {
-        var previousSource = state.source;
-        var previousSignature = state.signature;
-        var previousTotal = state.all.length;
-        var previousDateMax = state.dateMax;
-        var sourceChanged = previousSource !== result.source;
-        var changed = false;
+      .join("");
 
-        state.loading = false;
-
-        // Kondisi "spreadsheet kosong" dan "baru 1 responden" bukan kegagalan
-        // koneksi, jadi tetap diperiksa ulang dengan interval normal agar
-        // pengisian baru langsung muncul.
-        var waiting =
-          result.error &&
-          (result.error.code === "empty" || result.error.code === "few");
-        state.failures = result.error && !waiting ? state.failures + 1 : 0;
-        state.lastError = result.error || null;
-        state.source = result.source;
-
-        if (result.respondents) {
-          var signature = dataSignature(result.respondents);
-          if (signature !== previousSignature) {
-            state.all = result.respondents;
-            state.signature = signature;
-            changed = true;
-          }
-          state.lastUpdated = new Date();
-        }
-
-        var info = result.error ? describeLoadError(result.error) : null;
-
-        if (info) {
-          if (state.all.length) {
-            setBadge("Gagal memperbarui", "error", info.status);
-            setNote(
-              "Data terakhir tetap ditampilkan karena pembaruan gagal (" +
-                info.reason +
-                "). Dashboard akan mencoba lagi otomatis."
-            );
-          } else {
-            setBadge(info.badge, info.badgeClass, info.status);
-            setNote(info.note);
-          }
-        } else {
-          setBadge("Data live \u00b7 " + state.all.length + " responden", "live");
-          setNote("");
-        }
-
-        if (result.respondents && (changed || sourceChanged)) {
-          state.newCount =
-            previousSource === "live" && previousSignature
-              ? Math.max(0, state.all.length - previousTotal)
-              : 0;
-          populateFilters(previousDateMax);
-          applyFilters();
-          if (state.newCount > 0) flashKpis();
-        } else if (!state.all.length) {
-          state.newCount = 0;
-          state.signature = "";
-          renderEmpty(info ? info.status : "Belum ada data responden.");
-          els.filterStatus.textContent =
-            "Belum ada data responden untuk ditampilkan.";
-        } else {
-          state.newCount = 0;
-          updateFilterStatus();
-        }
-
-        els.refreshBtn.disabled = false;
-
-        if (ENDPOINT) {
-          var delay = REALTIME_INTERVAL;
-          if (state.failures > 0) {
-            delay = Math.min(
-              REALTIME_INTERVAL * Math.pow(2, Math.min(state.failures, 4)),
-              120000
-            );
-          }
-          scheduleRefresh(delay);
-        } else {
-          clearRefreshTimer();
-          updateRealtimeStatus();
-        }
-      });
+    if (km.struktur !== "ok") {
+      alert.hidden = false;
+      alert.textContent =
+        "Peringatan: Silhouette " +
+        (km.silhouette === null ? "tidak tersedia" : fmt3(km.silhouette)) +
+        " menunjukkan pemisahan klaster belum substansial. Hasil klaster tidak boleh ditafsirkan berlebihan.";
+    } else {
+      alert.hidden = true;
+      alert.textContent = "";
+    }
   }
 
-  /* -------------------------------- Init ------------------------------- */
+  // -------------------------------------------------------------------------
+  // Diagram sebar (khusus sintetis)
+  // -------------------------------------------------------------------------
+
+  function renderScatter(data) {
+    var panel = $("scatterPanel");
+    var legend = $("scatterLegend");
+    if (!panel) return;
+
+    if (data.sumber !== "sintetis" || !data.titikSintetis) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+
+    var titik = data.titikSintetis.titik || [];
+    var centroid = data.titikSintetis.centroid || [];
+    if (!titik.length) {
+      emptyChart(
+        "scatterChart",
+        "Tidak ada titik yang dapat ditampilkan karena semua klaster beranggota kurang dari 5 responden."
+      );
+      legend.innerHTML = "";
+      return;
+    }
+
+    var grup = {};
+    titik.forEach(function (t) {
+      if (!grup[t.klaster]) grup[t.klaster] = [];
+      grup[t.klaster].push({ x: t.x, y: t.y });
+    });
+
+    var datasets = [];
+    var nomor = Object.keys(grup)
+      .map(function (n) {
+        return parseInt(n, 10);
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+
+    nomor.forEach(function (n) {
+      var warna = PALETTE[(n - 1) % PALETTE.length];
+      datasets.push({
+        label: "Titik K" + n,
+        data: grup[n],
+        backgroundColor: warna + "99",
+        borderColor: warna,
+        borderWidth: 0,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+      });
+    });
+    centroid.forEach(function (c) {
+      var warna = PALETTE[(c.klaster - 1) % PALETTE.length];
+      datasets.push({
+        label: "Centroid K" + c.klaster,
+        data: [{ x: c.x, y: c.y }],
+        backgroundColor: warna,
+        borderColor: "#fff",
+        borderWidth: 2,
+        pointStyle: "rectRot",
+        pointRadius: 8,
+        pointHoverRadius: 10,
+        showLine: false,
+      });
+    });
+
+    makeChart("scatterChart", {
+      type: "scatter",
+      data: { datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return (
+                  ctx.dataset.label +
+                  ": (" +
+                  fmt2(ctx.parsed.x) +
+                  "; " +
+                  fmt2(ctx.parsed.y) +
+                  ")"
+                );
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            min: 0.5,
+            max: 4.5,
+            ticks: { stepSize: 1 },
+            title: { display: true, text: data.titikSintetis.sumbuX },
+          },
+          y: {
+            min: 0.5,
+            max: 4.5,
+            ticks: { stepSize: 1 },
+            title: { display: true, text: data.titikSintetis.sumbuY },
+          },
+        },
+      },
+    });
+
+    legend.innerHTML = (data.kmeans.klaster || [])
+      .map(function (k, i) {
+        return (
+          '<span class="legend-item"><span class="dot" style="background:' +
+          PALETTE[i % PALETTE.length] +
+          '"></span>' +
+          esc(k.id) +
+          " — " +
+          esc(k.label) +
+          "</span>"
+        );
+      })
+      .join("");
+  }
+
+  // -------------------------------------------------------------------------
+  // Detail evaluasi klaster
+  // -------------------------------------------------------------------------
+
+  function renderDetail(data) {
+    var km = data.kmeans;
+    var elbowBody = $("elbowTableBody");
+    var silBody = $("silhouetteTableBody");
+    var sensBody = $("sensitivityTableBody");
+
+    if (!km.elbow || !km.elbow.length) {
+      elbowBody.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada data evaluasi.</td></tr>';
+      silBody.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada data evaluasi.</td></tr>';
+      sensBody.innerHTML = '<tr><td colspan="2" class="muted">Tidak ada data evaluasi.</td></tr>';
+      emptyChart("elbowChart", "Pengelompokan belum tersedia.");
+      return;
+    }
+
+    elbowBody.innerHTML = km.elbow
+      .map(function (e) {
+        return (
+          "<tr><td class=\"num\">" + e.k +
+          "</td><td class=\"num\">" + fmt2(e.wcss) +
+          "</td><td class=\"num\">" + (e.pk === null ? "—" : fmt2(e.pk) + "%") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+
+    silBody.innerHTML = (km.silhouetteByK || [])
+      .map(function (s) {
+        return (
+          "<tr><td class=\"num\">" + s.k +
+          "</td><td class=\"num\">" + (s.silhouette === null ? "—" : fmt3(s.silhouette)) +
+          "</td><td>" + esc(s.interpretasi || "—") + "</td></tr>"
+        );
+      })
+      .join("");
+
+    var sens = km.sensitivitas || {};
+    sensBody.innerHTML = ["5", "10", "15"]
+      .map(function (t) {
+        return (
+          "<tr><td>" + t + "%</td><td class=\"num\">" +
+          (sens[t] ? "k = " + sens[t] : "—") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+
+    // Elbow chart
+    var kLabels = km.elbow.map(function (e) { return "k=" + e.k; });
+    var wcssData = km.elbow.map(function (e) { return e.wcss; });
+    // Include kmax+1 point if we can infer it from pk (pk = (wcss_k - wcss_{k+1})/wcss_k * 100)
+    // We can compute wcss_{k+1} for the last entry.
+    var last = km.elbow[km.elbow.length - 1];
+    if (last && last.pk !== null && last.wcss > 0) {
+      var wcssNext = last.wcss - (last.pk / 100) * last.wcss;
+      kLabels.push("k=" + (last.k + 1));
+      wcssData.push(CORE.round(wcssNext, 4));
+    }
+
+    makeChart("elbowChart", {
+      type: "line",
+      data: {
+        labels: kLabels,
+        datasets: [
+          {
+            label: "WCSS",
+            data: wcssData,
+            borderColor: "#004e92",
+            backgroundColor: "rgba(0,78,146,0.1)",
+            fill: false,
+            tension: 0.2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { title: { display: true, text: "WCSS" }, grid: { color: "rgba(82,96,109,0.12)" } },
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Event binding & init
+  // -------------------------------------------------------------------------
 
   function bindEvents() {
-    els.refreshBtn.addEventListener("click", function () {
-      loadData({ silent: false });
+    $("filterMonth").addEventListener("change", function (e) {
+      state.query.bulan = e.target.value;
+      load();
     });
-    els.kRange.addEventListener("input", function () {
-      state.k = parseInt(els.kRange.value, 10);
-      els.kOut.textContent = state.k;
-      renderAll();
+    $("filterService").addEventListener("change", function (e) {
+      state.query.jenis_pelayanan = e.target.value;
+      load();
     });
-    els.filterFrom.addEventListener("change", applyFilters);
-    els.filterTo.addEventListener("change", applyFilters);
-    els.filterService.addEventListener("change", applyFilters);
-    els.filterGender.addEventListener("change", applyFilters);
-    els.resetFilter.addEventListener("click", resetFilters);
-  }
-
-  function bindRealtimeEvents() {
-    els.realtimeToggle.addEventListener("click", function () {
-      state.realtime = !state.realtime;
-      saveRealtimePref(state.realtime);
-      if (state.realtime) {
-        if (state.lastUpdated) scheduleRefresh(REALTIME_INTERVAL);
-        else loadData();
-      } else {
-        clearRefreshTimer();
-        updateRealtimeStatus();
-      }
+    $("filterGender").addEventListener("change", function (e) {
+      state.query.jenis_kelamin = e.target.value;
+      load();
     });
-
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        clearRefreshTimer();
-        updateRealtimeStatus();
-        return;
-      }
-      if (!state.realtime || !ENDPOINT) {
-        updateRealtimeStatus();
-        return;
-      }
-      var age = state.lastUpdated
-        ? Date.now() - state.lastUpdated.getTime()
-        : Infinity;
-      if (age >= REALTIME_INTERVAL) {
-        loadData({ silent: !!state.lastUpdated });
-      } else {
-        scheduleRefresh(REALTIME_INTERVAL - age);
-      }
+    $("filterK").addEventListener("change", function (e) {
+      state.query.k = e.target.value;
+      load();
     });
-
-    window.addEventListener("online", function () {
-      if (state.realtime && ENDPOINT) {
-        loadData({ silent: !!state.lastUpdated });
-      } else {
-        updateRealtimeStatus();
-      }
+    $("resetFilter").addEventListener("click", function () {
+      state.query = { bulan: "", jenis_pelayanan: "", jenis_kelamin: "", k: "" };
+      load();
     });
-
-    window.addEventListener("offline", function () {
-      clearRefreshTimer();
-      if (ENDPOINT) state.failures = Math.max(state.failures, 1);
-      updateRealtimeStatus();
+    $("refreshBtn").addEventListener("click", function () {
+      load();
     });
   }
 
-  state.k = parseInt(els.kRange.value, 10) || 3;
-  els.kOut.textContent = state.k;
-  bindEvents();
-  bindRealtimeEvents();
-  startTicker();
-  updateRealtimeStatus();
-  loadData();
+  function init() {
+    if (!CORE) {
+      showError(new Error("Modul inti tidak termuat. Periksa berkas core/ikm_kmeans.js."));
+      return;
+    }
+    var surveyLink = $("surveyLink");
+    var footerLink = $("footerSurveyLink");
+    var sUrl = CFG.surveyUrl == null ? "index.html" : String(CFG.surveyUrl);
+    if (sUrl) {
+      if (surveyLink) surveyLink.href = sUrl;
+      if (footerLink) footerLink.href = sUrl;
+    } else {
+      if (surveyLink) surveyLink.hidden = true;
+      if (footerLink) footerLink.hidden = true;
+    }
+
+    bindEvents();
+    state.source = chooseSource();
+    load();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();

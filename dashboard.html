@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Dashboard monitoring indeks kepuasan masyarakat dengan pengelompokan K-Means, Kecamatan Talun Kabupaten Pekalongan."
+      content="Dashboard Monitoring Indeks Kepuasan Masyarakat (IKM) dengan pengelompokan K-Means, Kecamatan Talun Kabupaten Pekalongan."
     />
-    <title>Dashboard Monitoring Indeks | K-Means</title>
+    <title>Dashboard Monitoring IKM | K-Means</title>
     <link rel="stylesheet" href="dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Langsung ke isi dashboard</a>
@@ -18,60 +19,48 @@
         <div class="brand">
           <div class="logo" aria-hidden="true">&#128202;</div>
           <div>
-            <h1>Dashboard Monitoring Indeks Kepuasan</h1>
-            <p>Kecamatan Talun &middot; Kabupaten Pekalongan</p>
+            <h1>Dashboard Monitoring Indeks Kepuasan Masyarakat</h1>
+            <p>Kecamatan Talun &middot; Kabupaten Pekalongan &middot; K-Means</p>
           </div>
         </div>
         <div class="header-actions">
-          <span id="sourceBadge" class="source-badge loading">Memuat data&hellip;</span>
-          <button
-            type="button"
-            class="btn live"
-            id="realtimeToggle"
-            aria-pressed="true"
-            title="Aktifkan atau hentikan pembaruan otomatis"
-          >
-            <span class="live-dot" aria-hidden="true"></span>
-            <span id="realtimeLabel">Realtime</span>
-          </button>
+          <span id="sourceBadge" class="source-badge loading" role="status">Memuat data&hellip;</span>
           <button type="button" class="btn" id="refreshBtn">Muat Ulang</button>
-          <a class="btn primary" href="index.html">Isi Survei</a>
+          <a class="btn primary" id="surveyLink" href="index.html">Isi Survei</a>
         </div>
       </div>
     </header>
 
-    <div class="realtime-bar" id="realtimeBar">
-      <div class="wrap">
-        <span class="live-dot" aria-hidden="true"></span>
-        <span class="realtime-text" id="realtimeStatus">
-          Menyiapkan pembaruan otomatis&hellip;
-        </span>
-        <span class="realtime-meta" id="lastUpdate"></span>
-      </div>
+    <div class="source-banner" id="sourceBanner" role="status" aria-live="polite">
+      Menentukan sumber data&hellip;
     </div>
 
     <main class="wrap" id="main">
-      <p class="data-note" id="dataNote" hidden></p>
+      <p id="statusLive" class="sr-only" aria-live="polite"></p>
 
-      <section class="panel filters" aria-label="Filter data">
+      <div class="data-note error-panel" id="errorPanel" role="alert" hidden>
+        <strong>Data tidak tersedia.</strong>
+        <span id="errorDetail"></span>
+      </div>
+
+      <section class="panel filters" aria-labelledby="filterTitle">
         <div class="filters-head">
-          <h2>Filter Data</h2>
+          <h2 id="filterTitle">Filter Data</h2>
           <p class="muted">
-            Pilih periode, jenis layanan, atau jenis kelamin. Indeks dan
-            kelompok K-Means dihitung ulang otomatis.
+            Filter bulan, jenis pelayanan, dan jenis kelamin. IKM, NRR, dan
+            klaster dihitung ulang dari data tersaring. Data diperbarui saat
+            halaman dibuka atau tombol Muat Ulang ditekan.
           </p>
         </div>
         <div class="filter-grid">
           <div class="filter">
-            <label for="filterFrom">Periode dari</label>
-            <input type="date" id="filterFrom" />
+            <label for="filterMonth">Bulan</label>
+            <select id="filterMonth">
+              <option value="">Semua bulan</option>
+            </select>
           </div>
           <div class="filter">
-            <label for="filterTo">Sampai</label>
-            <input type="date" id="filterTo" />
-          </div>
-          <div class="filter">
-            <label for="filterService">Jenis Layanan</label>
+            <label for="filterService">Jenis Pelayanan</label>
             <select id="filterService">
               <option value="">Semua layanan</option>
             </select>
@@ -82,161 +71,236 @@
               <option value="">Semua</option>
             </select>
           </div>
+          <div class="filter">
+            <label for="filterK">Jumlah Klaster (k)</label>
+            <select id="filterK">
+              <option value="">Otomatis (Elbow + Silhouette)</option>
+            </select>
+          </div>
           <div class="filter filter-actions">
-            <button type="button" class="btn-filter" id="resetFilter">
-              Reset Filter
-            </button>
+            <button type="button" class="btn-filter" id="resetFilter">Reset Filter</button>
           </div>
         </div>
-        <p class="filter-status" id="filterStatus">Menampilkan semua responden.</p>
+        <p class="filter-status" id="filterStatus">Menampilkan seluruh data.</p>
       </section>
 
       <section class="kpis" aria-label="Ringkasan utama">
         <article class="kpi">
-          <div class="kpi-label">Total Responden</div>
-          <div class="kpi-value" id="kpiTotal">-</div>
-          <div class="kpi-sub" id="kpiTotalSub">orang yang dianalisis</div>
+          <div class="kpi-label">Responden Valid</div>
+          <div class="kpi-value" id="kpiValid">-</div>
+          <div class="kpi-sub">setelah filter</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Baris Dikeluarkan</div>
+          <div class="kpi-value" id="kpiExcluded">-</div>
+          <div class="kpi-sub">tidak lengkap / di luar 1&ndash;4</div>
         </article>
         <article class="kpi accent">
           <div class="kpi-label">Indeks Kepuasan (IKM)</div>
-          <div class="kpi-value" id="kpiIndex">-</div>
+          <div class="kpi-value" id="kpiIkm">-</div>
           <div class="kpi-sub">
-            <span class="kpi-cat" id="kpiIndexCat">-</span>
+            <span class="kpi-cat" id="kpiIkmMutu">-</span>
+            <span id="kpiIkmKinerja"></span>
           </div>
         </article>
         <article class="kpi">
-          <div class="kpi-label">Jumlah Kelompok (K)</div>
+          <div class="kpi-label">Jumlah Klaster (k)</div>
           <div class="kpi-value" id="kpiK">-</div>
-          <div class="kpi-sub">kelompok hasil K-Means</div>
+          <div class="kpi-sub" id="kpiSilhouette">-</div>
         </article>
         <article class="kpi">
           <div class="kpi-label">Perlu Perhatian</div>
           <div class="kpi-value" id="kpiAttention">-</div>
-          <div class="kpi-sub" id="kpiAttentionSub">responden pada kelompok terendah</div>
+          <div class="kpi-sub" id="kpiAttentionSub">kelompok relatif lebih rendah</div>
         </article>
       </section>
 
-      <section class="panel controls" aria-label="Pengaturan analisis">
-        <div class="control">
-          <label for="kRange">Jumlah kelompok (K)</label>
-          <input
-            type="range"
-            id="kRange"
-            min="2"
-            max="5"
-            step="1"
-            value="3"
-            aria-describedby="kHelp"
-          />
-          <output class="k-output" id="kOut" for="kRange">3</output>
-        </div>
-        <p class="control-help" id="kHelp">
-          Geser untuk mencoba jumlah kelompok. K-Means membagi responden menjadi
-          K kelompok berdasarkan kemiripan jawaban.
-        </p>
-      </section>
+      <ul class="message-list" id="dataMessages" aria-label="Catatan data"></ul>
 
-      <section class="grid">
+      <section class="grid" aria-label="Grafik utama">
         <article class="panel wide">
-          <h2>Sebaran Responden &amp; Kelompok K-Means</h2>
+          <h2>NRR per Unsur Pelayanan</h2>
           <p class="muted">
-            Setiap titik adalah satu responden. Titik yang berdekatan berarti
-            jawabannya mirip. Lingkaran besar bertanda K1, K2, &hellip; adalah
-            pusat kelompok.
+            Nilai rata-rata (NRR) sembilan unsur pada skala 1&ndash;4. Batang
+            pendek menandakan unsur yang perlu menjadi perhatian.
           </p>
-          <div id="scatter" class="chart-host">
-            <div class="loading-box">Menghitung kelompok K-Means&hellip;</div>
+          <div class="chart-host">
+            <canvas id="nrrChart" role="img" aria-label="Grafik batang NRR sembilan unsur pelayanan"></canvas>
           </div>
-          <div id="clusterLegend" class="legend"></div>
         </article>
 
         <article class="panel">
-          <h2>Rata-rata Indeks per Kelompok</h2>
-          <p class="muted">Semakin panjang batang, semakin tinggi kepuasannya.</p>
-          <div id="clusterBars"></div>
+          <h2>Tren IKM per Bulan</h2>
+          <p class="muted">
+            Perubahan IKM dari bulan ke bulan. Titik dengan anggota kurang dari
+            5 responden tidak ditampilkan.
+          </p>
+          <div class="chart-host">
+            <canvas id="trendChart" role="img" aria-label="Grafik garis tren IKM per bulan"></canvas>
+          </div>
         </article>
 
         <article class="panel">
-          <h2>Sebaran Nilai Indeks</h2>
+          <h2>IKM per Jenis Layanan</h2>
           <p class="muted">
-            Banyaknya responden pada setiap rentang nilai indeks (0&ndash;100).
+            Perbandingan IKM antar jenis layanan. Hanya layanan dengan anggota
+            minimal 5 responden yang ditampilkan.
           </p>
-          <div id="histogram" class="chart-host"></div>
-        </article>
-
-        <article class="panel wide">
-          <h2>Nilai per Unsur Pelayanan</h2>
-          <p class="muted">
-            Rata-rata nilai tiap unsur dalam skala 1&ndash;4. Unsur dengan batang
-            pendek perlu menjadi prioritas perbaikan.
-          </p>
-          <div id="unsurBars"></div>
-        </article>
-
-        <article class="panel">
-          <h2>Indeks per Jenis Layanan</h2>
-          <p class="muted">
-            Membandingkan kepuasan antar jenis layanan pada filter yang aktif.
-          </p>
-          <div id="serviceBars"></div>
-        </article>
-
-        <article class="panel">
-          <h2>Tren Indeks per Periode</h2>
-          <p class="muted">
-            Perubahan rata-rata indeks dari waktu ke waktu.
-          </p>
-          <div id="trendChart" class="chart-host"></div>
-        </article>
-
-        <article class="panel wide insights">
-          <h2>Rekomendasi Prioritas</h2>
-          <p class="muted">
-            Dibuat otomatis dari data yang sedang ditampilkan, untuk membantu
-            pengambilan keputusan.
-          </p>
-          <div id="recommendations" class="insight-grid"></div>
+          <div class="chart-host">
+            <canvas id="serviceChart" role="img" aria-label="Grafik batang IKM per jenis layanan"></canvas>
+          </div>
         </article>
       </section>
 
-      <section class="panel">
-        <h2>Ringkasan Kelompok</h2>
-        <p class="muted">Keterangan tiap kelompok beserta ciri utamanya.</p>
+      <section class="panel" aria-labelledby="clusterTitle">
+        <h2 id="clusterTitle">Hasil Pengelompokan K-Means</h2>
+        <p class="muted">
+          Klaster bersifat relatif, bukan kategori resmi IKM. Skor klaster
+          memakai skala 1&ndash;4 dan tidak dikonversi menjadi mutu A&ndash;D.
+        </p>
         <div class="table-wrap">
           <table>
+            <caption class="sr-only">Ringkasan klaster K-Means</caption>
             <thead>
               <tr>
-                <th scope="col">Kelompok</th>
+                <th scope="col">Klaster</th>
+                <th scope="col">Label Relatif</th>
                 <th scope="col">Jumlah</th>
-                <th scope="col">Rata-rata Indeks</th>
-                <th scope="col">Kategori</th>
-                <th scope="col">Ciri Utama</th>
+                <th scope="col">Rata-rata Gabungan (1&ndash;4)</th>
+                <th scope="col">Perlu Perhatian</th>
+                <th scope="col">Prioritas Evaluasi</th>
               </tr>
             </thead>
-            <tbody id="clusterTableBody"></tbody>
+            <tbody id="clusterTableBody">
+              <tr><td colspan="6" class="muted">Menunggu hasil analisis&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cluster-alert" id="clusterAlert" hidden></p>
+
+        <h3>Karakteristik Antar Klaster</h3>
+        <div class="chart-host">
+          <canvas id="clusterChart" role="img" aria-label="Grafik perbandingan centroid antar klaster"></canvas>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Centroid rata-rata tiap unsur per klaster</caption>
+            <thead>
+              <tr>
+                <th scope="col">Klaster</th>
+                <th scope="col">U1</th>
+                <th scope="col">U2</th>
+                <th scope="col">U3</th>
+                <th scope="col">U4</th>
+                <th scope="col">U5</th>
+                <th scope="col">U6</th>
+                <th scope="col">U7</th>
+                <th scope="col">U8</th>
+                <th scope="col">U9</th>
+              </tr>
+            </thead>
+            <tbody id="centroidTableBody">
+              <tr><td colspan="10" class="muted">Menunggu hasil analisis&hellip;</td></tr>
+            </tbody>
           </table>
         </div>
       </section>
+
+      <section class="panel" id="scatterPanel" hidden>
+        <h2>Diagram Sebar Titik Responden (Khusus Demo)</h2>
+        <p class="muted">
+          Hanya tersedia pada <strong>DATA SINTETIS (DEMO)</strong>. Setiap titik
+          adalah satu responden sintetis; klaster dengan anggota kurang dari 5
+          tidak ditampilkan titiknya.
+        </p>
+        <div class="chart-host">
+          <canvas id="scatterChart" role="img" aria-label="Diagram sebar responden sintetis dan centroid klaster"></canvas>
+        </div>
+        <div class="legend" id="scatterLegend"></div>
+      </section>
+
+      <details class="panel detail-panel" id="detailPanel">
+        <summary>Detail Evaluasi Klaster</summary>
+        <p class="muted">
+          Ambang P<sub>k</sub> &lt; 10% adalah kriteria peneliti, bukan ketentuan
+          baku metode Elbow. Uji sensitivitas memakai ambang 5%, 10%, dan 15%.
+        </p>
+        <div class="detail-grid">
+          <div>
+            <h3>Elbow: WCSS vs k</h3>
+            <div class="chart-host">
+              <canvas id="elbowChart" role="img" aria-label="Grafik Elbow WCSS terhadap k"></canvas>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Tabel P_k dan WCSS</caption>
+              <thead>
+                <tr>
+                  <th scope="col">k</th>
+                  <th scope="col">WCSS</th>
+                  <th scope="col">P_k</th>
+                </tr>
+              </thead>
+              <tbody id="elbowTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>Silhouette per k</h3>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Silhouette Score tiap kandidat k</caption>
+            <thead>
+              <tr>
+                <th scope="col">k</th>
+                <th scope="col">Silhouette</th>
+                <th scope="col">Interpretasi</th>
+              </tr>
+            </thead>
+            <tbody id="silhouetteTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3>Uji Sensitivitas Ambang Elbow</h3>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Hasil uji sensitivitas ambang Elbow</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ambang</th>
+                <th scope="col">Titik Siku (k)</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivityTableBody"></tbody>
+          </table>
+        </div>
+      </details>
 
       <section class="grid">
         <article class="panel explain">
           <h2>Cara Membaca Dashboard</h2>
           <ul>
             <li>
-              <strong>Indeks Kepuasan</strong> dihitung otomatis dari rata-rata
-              9 unsur pelayanan, lalu dikonversi ke skala 0&ndash;100.
+              <strong>IKM</strong> dihitung dari NRR sembilan unsur:
+              NRR<sub>i</sub> = rata-rata unsur, NRRT<sub>i</sub> = NRR<sub>i</sub>
+              &times; 1/9, IKM = (&sum; NRRT<sub>i</sub>) &times; 25. Nilai
+              ditampilkan 2 desimal.
             </li>
             <li>
-              <strong>Kategori</strong> mengikuti standar SKM: A (Sangat Baik),
-              B (Baik), C (Cukup), dan D (Kurang).
+              <strong>Mutu A&ndash;D</strong> hanya berlaku untuk IKM agregat:
+              A 88,31&ndash;100,00; B 76,61&ndash;88,30; C 65,00&ndash;76,60;
+              D 25,00&ndash;64,99.
             </li>
             <li>
-              <strong>Filter</strong> memudahkan pimpinan melihat indeks per
-              periode, jenis layanan, dan jenis kelamin.
+              <strong>Skor klaster</strong> memakai skala 1&ndash;4 dan tidak
+              diberi mutu A&ndash;D. Label &ldquo;relatif lebih tinggi&rdquo; /
+              &ldquo;lebih rendah&rdquo; hanya perbandingan antar klaster.
             </li>
             <li>
-              <strong>Kelompok terendah</strong> adalah segmen yang paling perlu
-              ditingkatkan pelayanannya.
+              <strong>Kelompok kecil</strong> (kurang dari 5 responden) tidak
+              dirinci. Ini ketentuan pragmatis, bukan jaminan anonimitas mutlak.
             </li>
           </ul>
         </article>
@@ -244,53 +308,56 @@
         <article class="panel explain">
           <h2>Bagaimana K-Means Bekerja?</h2>
           <ol>
-            <li>Tentukan jumlah kelompok <strong>K</strong>.</li>
-            <li>Pilih K titik pusat awal secara acak.</li>
-            <li>Masukkan setiap responden ke pusat terdekat.</li>
-            <li>Hitung ulang pusat dari rata-rata anggota kelompok.</li>
-            <li>Ulangi sampai kelompok tidak berubah (stabil).</li>
+            <li>Fitur hanya U1&ndash;U9, tanpa normalisasi karena skalanya sama.</li>
+            <li>Inisialisasi <strong>K-Means++</strong>, lalu iterasi Lloyd sampai keanggotaan tetap atau 100 iterasi.</li>
+            <li>Dijalankan <strong>10 kali</strong> dengan PRNG ber-seed tetap; dipilih WCSS terendah.</li>
+            <li>k diuji 2 sampai k<sub>maks</sub> = min(6, &lfloor;n/5&rfloor;); Elbow dan Silhouette dipakai memilih k akhir.</li>
+            <li>Klaster kosong diinisialisasi ulang ke titik terjauh; klaster kosong/anggota tunggal tidak diprioritaskan.</li>
           </ol>
           <p class="muted">
-            Hasilnya: responden dengan jawaban mirip otomatis berkumpul pada
-            kelompok yang sama, sehingga pola kepuasan lebih mudah dibaca.
+            Silhouette: 0,71&ndash;1,00 kuat; 0,51&ndash;0,70 wajar; 0,26&ndash;0,50
+            lemah; &le;0,25 tidak ada struktur klaster substansial.
           </p>
         </article>
       </section>
 
-      <details class="panel" id="dataPanel">
-        <summary id="dataSummary">Lihat Data Responden</summary>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">No</th>
-                <th scope="col">Tanggal</th>
-                <th scope="col">Jenis Kelamin</th>
-                <th scope="col">Usia</th>
-                <th scope="col">Layanan</th>
-                <th scope="col">Indeks</th>
-                <th scope="col">Kategori</th>
-                <th scope="col">Kelompok</th>
-              </tr>
-            </thead>
-            <tbody id="dataTableBody"></tbody>
-          </table>
-        </div>
-      </details>
+      <section class="panel explain">
+        <h2>Catatan dan Keterbatasan</h2>
+        <ul>
+          <li>
+            Klaster bersifat relatif, bukan kategori resmi IKM, dan bukan bukti
+            bahwa kelompok mewakili seluruh masyarakat; klaster bernilai relatif
+            lebih rendah tidak otomatis berarti tidak puas.
+          </li>
+          <li>
+            Skala penilaian bersifat ordinal, sedangkan jarak Euclidean
+            memperlakukan selisih skor sebagai jarak numerik.
+          </li>
+          <li>
+            Data aktual tidak memuat identitas, jawaban individu, maupun saran
+            bebas. Dashboard hanya menampilkan agregat.
+          </li>
+        </ul>
+      </section>
     </main>
 
     <footer class="dash-footer">
       Kantor Kecamatan Talun &mdash; Kabupaten Pekalongan<br />
-      Dashboard monitoring indeks kepuasan masyarakat &middot; K-Means
+      Dashboard Monitoring IKM berbasis web &middot; K-Means &middot;
+      <a href="index.html" id="footerSurveyLink">Formulir Survei</a>
     </footer>
 
     <noscript>
       <p class="wrap data-note">
-        Dashboard membutuhkan JavaScript untuk menghitung indeks dan kelompok
-        K-Means. Silakan aktifkan JavaScript pada peramban Saudara.
+        Dashboard membutuhkan JavaScript untuk menampilkan hasil analisis.
+        Silakan aktifkan JavaScript pada peramban Saudara.
       </p>
     </noscript>
 
+    <script src="config.example.js"></script>
+    <script src="config.js"></script>
+    <script src="core/ikm_kmeans.js"></script>
+    <script src="synthetic/synthetic-data.js"></script>
     <script src="dashboard.js"></script>
   </body>
 </html>

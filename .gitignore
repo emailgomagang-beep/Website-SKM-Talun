@@ -1,0 +1,18 @@
+# Konfigurasi lokal (bisa memuat endpoint/URL deploy). Jangan di-commit.
+config.js
+
+# Berkas data mentah / turunan tidak boleh masuk repositori.
+*.csv
+*.xlsx
+*.xls
+*.tsv
+
+# Dependensi dan artefak lokal.
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Berkas editor.
+.vscode/
+.idea/
